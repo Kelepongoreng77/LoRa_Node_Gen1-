@@ -9,160 +9,160 @@
 ![EDA](https://img.shields.io/badge/EDA-KiCad%2010.0.8-green)
 
 > **Status:** Discontinued — Laboratory Validation Prototype.
-> **Penerus:** LoRa Node Gen 2 (4-layer, controlled impedance) dan Dual-Channel LoRaWAN Gateway 4-Layer.
+> **Successor:** LoRa Node Gen 2 (4-layer, controlled impedance) and Dual-Channel LoRaWAN Gateway 4-Layer.
 
-LoRa Communication Module Gen 1 adalah PCB prototipe 2-layer berbasis transceiver **Semtech SX1262**. Board ini dibuat sebagai *baseline* laboratorium untuk memvalidasi tiga hal utama: kualitas regulasi daya ultra-low-noise, perilaku front-end RF (balun, harmonic filter, RF switch), dan kelayakan transmisi 50 Ω pada stack-up FR-4 1,6 mm.
+The LoRa Communication Module Gen 1 is a 2-layer PCB prototype built around the **Semtech SX1262** sub-GHz transceiver. It was developed as a laboratory baseline to validate three key areas: ultra-low-noise power regulation, RF front-end behavior (balun, harmonic filter, and RF switch), and the feasibility of 50 Ω transmission lines on a 1.6 mm FR-4 stack-up.
 
-README ini adalah dokumentasi lengkap Gen 1. Dokumentasi lama tetap dipertahankan substansinya, lalu **direkonsiliasi ulang** dengan file KiCad, netlist IPC, BOM, dan datasheet. Perbedaan antara dokumen lama dan kondisi aktual file desain ditandai secara eksplisit di bagian **[Errata dan Audit](#errata-dan-audit)**.
+This README is the complete Gen 1 documentation. The legacy documentation is retained in substance and reconciled against the KiCad design files, IPC netlist, BOM, and component datasheets. Discrepancies between the legacy documents and the actual design database are explicitly identified in **[Errata and Audit](#errata-and-audit)**.
 
-> **Penting:** Gen 1 bukan produk akhir dan tidak boleh dioperasikan sebagai perangkat RF komersial tanpa sertifikasi. Gunakan hanya untuk pengujian laboratorium yang terkendali.
-
----
-
-## Daftar Isi
-
-- [Ringkasan Eksekutif](#ringkasan-eksekutif)
-- [Spesifikasi Utama](#spesifikasi-utama)
-- [Latar Belakang dan Tujuan](#latar-belakang-dan-tujuan)
-- [Kepatuhan Spektrum Indonesia](#kepatuhan-spektrum-indonesia)
-- [Arsitektur Sistem](#arsitektur-sistem)
-- [Desain Rangkaian](#desain-rangkaian)
-- [Pinout dan Antarmuka](#pinout-dan-antarmuka)
-- [PCB, Stack-up, dan Layout](#pcb-stack-up-dan-layout)
-- [BOM dan Manufaktur](#bom-dan-manufaktur)
-- [Errata dan Audit](#errata-dan-audit)
-- [Bring-up dan Penggunaan](#bring-up-dan-penggunaan)
-- [Integrasi Firmware](#integrasi-firmware)
-- [Rencana Pengujian](#rencana-pengujian)
-- [Keterbatasan dan Roadmap](#keterbatasan-dan-roadmap)
-- [Struktur Repositori](#struktur-repositori)
-- [Referensi](#referensi)
-- [Lisensi dan Kredit](#lisensi-dan-kredit)
-- [Glosarium](#glosarium)
-- [Changelog Dokumentasi](#changelog-dokumentasi)
+> **Important:** Gen 1 is not a production device. It must not be operated as a commercial RF product without the required certification. Use it only for controlled laboratory evaluation.
 
 ---
 
-## Ringkasan Eksekutif
+## Table of Contents
 
-Gen 1 membuktikan bahwa rantai daya **USB-C 5 V → TPS7A2033 → rail +3.3 V → ferrite bead → +3.3VA** dapat menyuplai SX1262 dan PE4259 secara bersih. Front-end RF memakai **Johanson 0900FM15K0039** sebagai balun sekaligus harmonic filter, lalu **PE4259** sebagai SPDT switch yang dikendalikan langsung oleh **DIO2** SX1262. Dengan konfigurasi ini, jalur TX/RX berpindah otomatis tanpa GPIO tambahan dari MCU host.
+- [Executive Summary](#executive-summary)
+- [Key Specifications](#key-specifications)
+- [Background and Objectives](#background-and-objectives)
+- [Indonesian Spectrum Compliance](#indonesian-spectrum-compliance)
+- [System Architecture](#system-architecture)
+- [Circuit Design](#circuit-design)
+- [Pinout and Interface](#pinout-and-interface)
+- [PCB, Stack-up, and Layout](#pcb-stack-up-and-layout)
+- [BOM and Manufacturing](#bom-and-manufacturing)
+- [Errata and Audit](#errata-and-audit)
+- [Bring-up and Operation](#bring-up-and-operation)
+- [Firmware Integration](#firmware-integration)
+- [Test Plan](#test-plan)
+- [Limitations and Roadmap](#limitations-and-roadmap)
+- [Repository Structure](#repository-structure)
+- [References](#references)
+- [License and Credits](#license-and-credits)
+- [Glossary](#glossary)
+- [Documentation Changelog](#documentation-changelog)
 
-Keterbatasan utama ada pada impedansi. Pada stack-up 2-layer 1,6 mm, trace CPWG 0,32 mm dengan gap 0,20 mm menghasilkan **Z₀ ≈ 76,45 Ω**, bukan 50 Ω. Untuk mencapai 50 Ω pada stack-up yang sama, lebar trace harus sekitar **1,08 mm** (CPWG) atau **2,69 mm** (microstrip), yang tidak praktis untuk pad 0402/0603 dan footprint PE4259. Karena itu Gen 1 dibatasi untuk pengujian jarak pendek dan digantikan oleh arsitektur 4-layer di Gen 2.
+---
 
-| Blok | Tujuan validasi | Hasil |
+## Executive Summary
+
+Gen 1 demonstrates that the **USB-C 5 V → TPS7A2033 → +3.3 V rail → ferrite bead → +3.3VA** power chain can supply the SX1262 and PE4259 with adequate noise isolation. The RF front-end uses the **Johanson 0900FM15K0039** as both a balun and a harmonic filter, followed by the **PE4259** SPDT switch controlled directly by the SX1262 **DIO2** pin. This arrangement provides automatic TX/RX path switching without an additional host GPIO.
+
+The primary limitation is RF impedance. On the 1.6 mm 2-layer stack-up, a 0.32 mm CPWG trace with 0.20 mm gap yields **Z₀ ≈ 76.45 Ω** instead of 50 Ω. Achieving 50 Ω on the same stack would require approximately **1.08 mm** CPWG width or **2.69 mm** microstrip width, both incompatible with 0402/0603 RF pads and the PE4259 footprint. Gen 1 is therefore restricted to short-range laboratory testing and was superseded by a 4-layer architecture in Gen 2.
+
+| Block | Validation objective | Result |
 | :--- | :--- | :--- |
-| Power supply | Regulasi 5 V → 3,3 V ultra-low-noise, isolasi rail RF | Berhasil secara desain |
-| RF front-end | Balun, harmonic filter, DC block, SPDT switch | Berhasil secara desain |
-| Switching TX/RX | Kontrol PE4259 langsung dari DIO2 SX1262 | Berhasil secara desain |
-| Impedansi 50 Ω | CPWG 50 Ω pada FR-4 2-layer 1,6 mm | **Tidak tercapai** (ERR-01) |
-| Manufaktur | Polaritas kapasitor tantalum C4 | **Workaround** (ERR-02) |
-| Kepatuhan RF | Band 920–923 MHz dan harmonisa | Perlu pengujian akhir |
+| Power supply | 5 V → 3.3 V ultra-low-noise regulation and RF rail isolation | Functionally validated by design |
+| RF front-end | Balun, harmonic filter, DC blocks, SPDT switch | Functionally validated by design |
+| TX/RX switching | Direct PE4259 control from SX1262 DIO2 | Functionally validated by design |
+| 50 Ω impedance | 50 Ω CPWG on 1.6 mm FR-4 2-layer | **Not achieved** (ERR-01) |
+| Manufacturability | C4 tantalum capacitor polarity | **Workaround required** (ERR-02) |
+| RF compliance | 920–923 MHz band and harmonic emissions | Final measurements required |
 
 ---
 
-## Spesifikasi Utama
+## Key Specifications
 
-### Identitas Proyek
+### Project Identity
 
-| Parameter | Nilai |
+| Parameter | Value |
 | :--- | :--- |
-| **Nama proyek** | LoRa Communication Module — LoRa Node Gen 1 |
-| **Desainer** | Maulana Farizki (`Kelepon_goreng`) |
-| **EDA** | KiCad E.D.A. 10.0.8 (file format `20260206`) |
-| **Revisi / tanggal** | Rev 1 — 26 Oktober 2026 |
+| **Project name** | LoRa Communication Module — LoRa Node Gen 1 |
+| **Designer** | Maulana Farizki (`Kelepon_goreng`) |
+| **EDA tool** | KiCad E.D.A. 10.0.8 (file format `20260206`) |
+| **Revision / date** | Rev 1 — 26 October 2026 |
 | **Status** | Discontinued — Laboratory Validation Prototype |
-| **Board** | 2-layer FR-4, 1,6 mm, 1 oz copper, JLC0216A |
-| **Dimensi aktual** | **65,4 × 25,45 mm** dari outline `Edge.Cuts` |
-| **Dimensi dokumen lama** | 70 × 20 mm (lihat AUD-02) |
-| **Jumlah pad / via / track / net** | 138 pad · 134 via · 229 segmen track · 39 net |
-| **Unrouted net** | 0 |
+| **PCB** | 2-layer FR-4, 1.6 mm, 1 oz copper, JLC0216A |
+| **Actual dimensions** | **65.4 × 25.45 mm** from `Edge.Cuts` |
+| **Legacy document dimensions** | 70 × 20 mm (see AUD-02) |
+| **Pad / via / track / net count** | 138 pads · 134 vias · 229 track segments · 39 nets |
+| **Unrouted nets** | 0 |
 
-### Elektrik dan RF
+### Electrical and RF
 
-| Parameter | Spesifikasi |
+| Parameter | Specification |
 | :--- | :--- |
-| **Transceiver** | Semtech SX1262IMLTRT, QFN-24 4×4 mm |
-| **Band operasi** | 920–923 MHz, LoRaWAN AS923-2 |
-| **Daya transmit maks.** | +22 dBm (PA internal SX1262, tergantung konfigurasi) |
-| **Sensitivitas chip** | Hingga −148 dBm (typical, kondisi LoRa tertentu) |
-| **Referensi clock** | Crystal 32 MHz, 4-pin 3,2×2,5 mm; DIO3 tidak dipakai |
+| **Transceiver** | Semtech SX1262IMLTRT, QFN-24 4 × 4 mm |
+| **Operating band** | 920–923 MHz, LoRaWAN AS923-2 |
+| **Maximum TX power** | +22 dBm (SX1262 internal PA, depending on configuration) |
+| **Chip sensitivity** | Up to −148 dBm (typical, specific LoRa conditions) |
+| **Clock reference** | 32 MHz crystal, 4-pin 3.2 × 2.5 mm; DIO3 unused |
 | **RF front-end** | Johanson 0900FM15K0039 (balun + harmonic filter) |
-| **RF switch** | Peregrine PE4259, SPDT, kontrol DIO2 |
-| **DC block** | 3× 47 pF (C10, C11, C8) |
-| **Konektor antena** | SMA edge-mount Amphenol 132289, 50 Ω |
-| **Regulator** | TPS7A2033PDBVR, 3,3 V, 300 mA, noise ≈ 7 µVᵣₘₛ |
-| **Input daya** | USB-C 5 V atau pin 1 header J2 (VBUS) |
-| **Logic host** | 3,3 V CMOS; **jangan** beri 5 V pada pin SPI |
-| **Antarmuka host** | Header 1×11 pin, pitch 2,54 mm |
+| **RF switch** | Peregrine PE4259, SPDT, DIO2-controlled |
+| **DC blocks** | 3 × 47 pF (C10, C11, C8) |
+| **Antenna connector** | SMA edge-mount Amphenol 132289, 50 Ω |
+| **Regulator** | TPS7A2033PDBVR, 3.3 V, 300 mA, ≈ 7 µVᵣₘₛ noise |
+| **Power input** | USB-C 5 V or J2 pin 1 (VBUS) |
+| **Host logic level** | 3.3 V CMOS; **do not** apply 5 V to SPI pins |
+| **Host interface** | 1 × 11 pin header, 2.54 mm pitch |
 
-### Mekanik dan Antarmuka
+### Mechanical and Interface
 
-| Parameter | Spesifikasi |
+| Parameter | Specification |
 | :--- | :--- |
-| **Outline** | Rounded rectangle, radius 2 mm |
-| **Mounting/test hole** | 4× plated hole 2,0 mm di sudut, terhubung GND (TP1, TP2, TP4, TP6) |
-| **USB-C** | GCT USB4105-xx-A, 16 pin, top-mount horizontal |
-| **Header** | 1×11 pin, 2,54 mm, vertikal |
-| **SMA** | Edge-mount, di sisi kanan board |
-| **Test point** | TP3 = +3,3 V, TP5 = +5 V, TP1/2/4/6 = GND |
+| **Board outline** | Rounded rectangle, 2 mm corner radius |
+| **Mounting/test holes** | 4 × 2.0 mm plated holes at corners, tied to GND (TP1, TP2, TP4, TP6) |
+| **USB-C** | GCT USB4105-xx-A, 16-pin, top-mount horizontal |
+| **Header** | 1 × 11 pin, 2.54 mm, vertical |
+| **SMA** | Edge-mount, right-hand board edge |
+| **Test points** | TP3 = +3.3 V, TP5 = +5 V, TP1/2/4/6 = GND |
 
 ---
 
-## Latar Belakang dan Tujuan
+## Background and Objectives
 
-Gen 1 dikembangkan sebagai **baseline laboratorium** sebelum masuk ke desain produksi. Tujuannya bukan mengejar bentuk final, melainkan menguji keputusan arsitektur berikut:
+Gen 1 was developed as a **laboratory baseline** before moving to production-oriented designs. The objective was not to produce a final form factor, but to validate the following architectural decisions:
 
-1. Apakah LDO low-noise dan isolasi ferrite bead cukup untuk menjaga PLL dan receiver SX1262 tetap bersih?
-2. Apakah kombinasi balun + harmonic filter Johanson dapat menggantikan matching network diskrit dan tetap memenuhi batas spurious?
-3. Apakah PE4259 dapat dikendalikan langsung dari DIO2 tanpa GPIO tambahan?
-4. Apakah trace RF pada FR-4 2-layer 1,6 mm masih layak untuk 50 Ω?
-5. Apakah layout ground plane, via stitching, dan pemisahan digital/RF cukup baik untuk prototipe?
+1. Is the low-noise LDO plus ferrite-bead isolation sufficient to keep the SX1262 PLL and receiver clean?
+2. Can the Johanson balun and harmonic filter replace a discrete matching network while still meeting spurious-emission limits?
+3. Can the PE4259 be controlled directly from DIO2 without an additional GPIO?
+4. Is an RF trace on a 1.6 mm 2-layer FR-4 stack-up viable for 50 Ω?
+5. Are the ground plane, via stitching, and digital/RF partitioning adequate for a prototype?
 
-### Yang divalidasi
+### Validated
 
-- Rantai daya USB-C, proteksi input, LDO, dan rail analog/RF.
-- Konfigurasi DC-DC internal SX1262 dengan induktor 15 µH.
-- Jalur RF TX/RX melalui FL1, PE4259, dan DC block 47 pF.
-- Kontrol otomatis TX/RX melalui DIO2.
-- Layout 2-layer dengan ground plane menerus dan via fencing.
+- USB-C input, input protection, LDO, and analog/RF rail architecture.
+- SX1262 internal DC-DC configuration using a 15 µH inductor.
+- TX/RX RF path through FL1, PE4259, and 47 pF DC blocks.
+- Automatic TX/RX switching via DIO2.
+- 2-layer layout with a continuous ground plane and via fencing.
 
-### Yang tidak divalidasi / di luar lingkup
+### Not Validated / Out of Scope
 
-- Sertifikasi SDPPI/Komdigi untuk produk akhir.
-- Pengujian EMC penuh, thermal chamber, dan reliability.
-- Range test jarak jauh dengan antena nyata.
-- Kalibrasi produksi dan test fixture.
-- Desain enclosure dan mekanikal final.
+- SDPPI/Komdigi certification for a final product.
+- Full EMC, thermal chamber, and reliability testing.
+- Long-range testing with a production antenna.
+- Production calibration and test fixtures.
+- Final enclosure and mechanical design.
 
 ---
 
-## Kepatuhan Spektrum Indonesia
+## Indonesian Spectrum Compliance
 
-Desain RF untuk pasar Indonesia harus mengikuti regulasi spektrum yang berlaku. Gen 1 diarahkan ke band LoRa yang legal, bukan band 868 MHz atau 915 MHz.
+RF hardware intended for operation in Indonesia must comply with the applicable national spectrum regulations. Gen 1 is targeted at the legal LoRa band, not the European 868 MHz or US 915 MHz bands.
 
-| Parameter | Ketentuan |
+| Parameter | Requirement |
 | :--- | :--- |
-| **Dasar regulasi** | Permenkominfo No. 2 Tahun 2023 dan Kepmenkominfo No. 260 Tahun 2024 |
-| **Band legal LPWAN** | **920–923 MHz** |
-| **Regional parameter** | LoRaWAN **AS923-2** |
-| **EIRP gateway** | Maksimum 400 mW (**26,02 dBm EIRP**) |
-| **EIRP node** | Biasanya 14–20 dBm conducted; tidak boleh melebihi 26,02 dBm EIRP |
-| **Aturan tambahan** | Duty cycle dan Listen-Before-Talk sesuai ketentuan |
-| **Band terlarang** | 868 MHz (Eropa) dan 915 MHz (AS) karena tumpang tindih dengan spektrum berlisensi |
-| **433 MHz** | 433,05–434,79 MHz dibatasi maksimum 16,4 mW (12,15 dBm) |
+| **Regulatory basis** | Permenkominfo No. 2 of 2023 and Kepmenkominfo No. 260 of 2024 |
+| **Legal LPWAN band** | **920–923 MHz** |
+| **Regional parameter set** | LoRaWAN **AS923-2** |
+| **Gateway EIRP** | Maximum 400 mW (**26.02 dBm EIRP**) |
+| **Node EIRP** | Typically 14–20 dBm conducted; must not exceed 26.02 dBm EIRP |
+| **Additional rules** | Duty cycle and Listen-Before-Talk requirements apply |
+| **Prohibited bands** | 868 MHz (Europe) and 915 MHz (US) due to overlap with licensed spectrum |
+| **433 MHz** | 433.05–434.79 MHz limited to 16.4 mW (12.15 dBm) |
 
-Implikasi desain:
+Design implications:
 
-- FL1 memiliki passband **862–928 MHz**, sehingga 920–923 MHz masih di dalam passband, tetapi relatif dekat dengan batas atas.
-- Harmonisa kedua (≈ 1.846 MHz) dan ketiga (≈ 2.769 MHz) harus diredam. FL1 menargetkan redaman ≥ 20 dB pada 1724–1856 MHz dan ≥ 40 dB pada 2586–2784 MHz.
-- Daya TX harus dikonfigurasi agar EIRP akhir, setelah gain antena, tidak melampaui batas.
-- Produk akhir tetap memerlukan sertifikasi dan pengujian sesuai regulasi yang berlaku.
+- FL1 has a passband of **862–928 MHz**, so 920–923 MHz is inside the passband but relatively close to the upper edge.
+- The second harmonic (≈ 1846 MHz) and third harmonic (≈ 2769 MHz) must be attenuated. FL1 specifies ≥ 20 dB attenuation from 1724–1856 MHz and ≥ 40 dB from 2586–2784 MHz.
+- TX power must be configured so that the final EIRP, including antenna gain, remains within the regulatory limit.
+- The final product still requires certification and compliance testing.
 
 ---
 
-## Arsitektur Sistem
+## System Architecture
 
-### Diagram Blok
+### Block Diagram
 
 ```mermaid
 flowchart LR
@@ -205,163 +205,163 @@ flowchart LR
     R3 --> U3
 ```
 
-### Pohon Daya
+### Power Tree
 
-| Rail | Sumber | Kapasitor / filter | Beban utama |
+| Rail | Source | Capacitors / filtering | Main loads |
 | :--- | :--- | :--- | :--- |
-| **VBUS** | USB-C J1 atau J2 pin 1 | C2 100 nF, D1 TVS | Input proteksi, FB1 |
-| **+5 V** | VBUS → FB1 → D2 SS34 | C3 10 µF, C4 10 µF tantalum | Input U1 |
-| **+3,3 V** | U1 TPS7A2033 | C1 10 µF | Digital, FB2 |
-| **+3,3VA** | +3,3 V → FB2 | C5 10 µF, C7 10 µF | U3 VDD_IN/VBAT/VBAT_IO, U2 VDD, R3 pull-up |
+| **VBUS** | USB-C J1 or J2 pin 1 | C2 100 nF, D1 TVS | Input protection, FB1 |
+| **+5 V** | VBUS → FB1 → D2 SS34 | C3 10 µF, C4 10 µF tantalum | U1 input |
+| **+3.3 V** | U1 TPS7A2033 | C1 10 µF | Digital, FB2 |
+| **+3.3VA** | +3.3 V → FB2 | C5 10 µF, C7 10 µF | U3 VDD_IN/VBAT/VBAT_IO, U2 VDD, R3 pull-up |
 
-Catatan penting:
+Important notes:
 
-- **D2 SS34** adalah Schottky seri antara VBUS (setelah FB1) dan rail +5 V. D2 mencegah rail +5 V mem-backfeed VBUS, tetapi **tidak** mencegah VBUS dari J2 pin 1 mem-backfeed USB host jika keduanya tersambung bersamaan.
-- **J2 pin 1 adalah VBUS mentah**, bukan rail +5 V setelah D2. Lihat AUD-05.
-- **ENABLE_LDO** memiliki pull-down internal 500 kΩ di TPS7A20. LDO default mati; pin EN harus ditarik HIGH untuk mengaktifkan regulator.
-- +3,3VA adalah rail yang sama dengan +3,3 V secara DC, tetapi dipisahkan oleh ferrite bead dan didekopel untuk mengurangi noise RF.
+- **D2 SS34** is a series Schottky diode between VBUS (after FB1) and the +5 V rail. D2 prevents the +5 V rail from backfeeding VBUS, but it does **not** prevent VBUS from J2 pin 1 from backfeeding a USB host if both are connected simultaneously.
+- **J2 pin 1 is raw VBUS**, not the post-D2 +5 V rail. See AUD-05.
+- **ENABLE_LDO** has an internal 500 kΩ pull-down in the TPS7A20. The LDO is disabled by default; the EN pin must be driven HIGH to enable the regulator.
+- +3.3VA is the same DC rail as +3.3 V, but is separated by a ferrite bead and independently decoupled to reduce RF noise.
 
-### Aliran Sinyal RF
+### RF Signal Flow
 
 1. **TX:** SX1262 `RFO` (pin 23) → FL1 pin 1 → filter/balun → FL1 `SW_RFO` (pin 8) → C10 47 pF → `RF1_PATH` → PE4259 pin 1 → PE4259 common pin 5 → `ANT` → C8 47 pF → SMA J3.
-2. **RX:** SMA J3 → C8 47 pF → `ANT` → PE4259 pin 5 → `RF2_PATH` → C11 47 pF → FL1 `SW_RFI` (pin 6) → balun → FL1 `RFI_P`/`RFI_N` (pin 4/3) → SX1262 pin 21/22.
-3. **Kontrol:** SX1262 `DIO2` (pin 12) → PE4259 pin 4 (CTRL). DIO2 HIGH memilih RFC→RF1 (jalur TX); DIO2 LOW memilih RFC→RF2 (jalur RX).
+2. **RX:** SMA J3 → C8 47 pF → `ANT` → PE4259 pin 5 → `RF2_PATH` → C11 47 pF → FL1 `SW_RFI` (pin 6) → balun → FL1 `RFI_P`/`RFI_N` (pins 4/3) → SX1262 pins 21/22.
+3. **Control:** SX1262 `DIO2` (pin 12) → PE4259 pin 4 (CTRL). DIO2 HIGH selects RFC→RF1 (TX path); DIO2 LOW selects RFC→RF2 (RX path).
 
 ---
 
-## Desain Rangkaian
+## Circuit Design
 
-### 1. USB-C dan Proteksi Input
+### 1. USB-C and Input Protection
 
-- **J1** memakai USB-C receptacle 16 pin, konfigurasi *sink*.
-- **R1 dan R2** masing-masing 5,1 kΩ dari CC1/CC2 ke GND, meminta sumber 5 V standar. Tidak ada negosiasi USB Power Delivery; board hanya memakai 5 V.
-- D+/D− dan SBU tidak terhubung; USB-C hanya berfungsi sebagai sumber daya.
-- **D1 SMBJ5.0A** adalah TVS unidirectional pada VBUS.
-- **C2 100 nF** mendekopel VBUS.
-- **FB1** memisahkan noise dari VBUS sebelum masuk ke jalur +5 V.
-- **D2 SS34** adalah Schottky seri yang mencegah rail +5 V mengalir balik ke VBUS.
-- **C3 10 µF** dan **C4 10 µF tantalum** menjadi bulk capacitor pada rail +5 V.
-- **TP5** menyediakan akses ke +5 V; **TP3** menyediakan akses ke +3,3 V.
-- Drop maju D2 sekitar 0,3–0,5 V, sehingga rail +5 V aktual sekitar 4,5–4,7 V. Nilai ini masih di atas dropout TPS7A20 untuk beban SX1262, tetapi perlu diverifikasi saat TX daya tinggi.
+- **J1** is a 16-pin USB-C receptacle configured as a sink.
+- **R1 and R2** are 5.1 kΩ resistors from CC1/CC2 to GND, requesting a standard 5 V source. There is no USB Power Delivery negotiation; the board uses 5 V only.
+- D+/D− and SBU are not connected; USB-C is used for power only.
+- **D1 SMBJ5.0A** is a unidirectional TVS diode on VBUS.
+- **C2 100 nF** decouples VBUS.
+- **FB1** isolates VBUS noise before the +5 V rail.
+- **D2 SS34** is a series Schottky diode that prevents the +5 V rail from backfeeding VBUS.
+- **C3 10 µF** and **C4 10 µF tantalum** provide bulk capacitance on the +5 V rail.
+- **TP5** provides access to +5 V; **TP3** provides access to +3.3 V.
+- D2 forward drop is approximately 0.3–0.5 V, so the actual +5 V rail is around 4.5–4.7 V. This remains above the TPS7A20 dropout for the SX1262 load, but should be verified at high TX power.
 
-> **Peringatan:** J2 pin 1 terhubung langsung ke VBUS. Jangan menghubungkan USB-C dan sumber 5 V eksternal di J2 secara bersamaan.
+> **Warning:** J2 pin 1 is connected directly to VBUS. Do not connect USB-C and an external 5 V supply to J2 at the same time.
 
-### 2. Regulator Ultra-Low-Noise TPS7A2033
+### 2. TPS7A2033 Ultra-Low-Noise Regulator
 
-- **U1** adalah TPS7A2033PDBVR dalam SOT-23-5.
-- Input +5 V, output +3,3 V, arus maksimum 300 mA.
-- Output noise typical sekitar **7 µVᵣₘₛ** (10 Hz–100 kHz, 300 mA) dan sekitar 10 µVᵣₘₛ pada 1 mA.
-- **C1 10 µF** menstabilkan output +3,3 V.
-- **EN** terhubung ke `ENABLE_LDO` pada J2 pin 2. Pin ini memiliki pull-down internal 500 kΩ, sehingga LDO mati jika dibiarkan floating.
-- Pin 4 (NC) tidak terhubung.
+- **U1** is a TPS7A2033PDBVR in SOT-23-5.
+- Input: +5 V; output: +3.3 V; maximum output current: 300 mA.
+- Typical output noise is approximately **7 µVᵣₘₛ** (10 Hz–100 kHz, 300 mA) and approximately 10 µVᵣₘₛ at 1 mA.
+- **C1 10 µF** stabilizes the +3.3 V output.
+- **EN** is connected to `ENABLE_LDO` on J2 pin 2. The pin has an internal 500 kΩ pull-down, so the LDO remains off if EN is left floating.
+- Pin 4 (NC) is not connected.
 
-Regulator ini dipilih karena receiver SX1262 dapat mencapai −148 dBm; noise rail yang buruk dapat mengganggu PLL, VCO, dan sensitivitas receiver.
+The regulator was selected because the SX1262 receiver can reach −148 dBm; poor rail noise can disturb the PLL, VCO, and receiver sensitivity.
 
-### 3. Isolasi Rail Analog/RF +3,3VA
+### 3. +3.3VA Analog/RF Rail Isolation
 
-- **FB2** memisahkan +3,3 V digital dari +3,3VA.
-- **C5 dan C7** masing-masing 10 µF mendekopel +3,3VA.
-- +3,3VA menyuplai:
-  - U3 pin 1 (`VDD_IN`), pin 10 (`VBAT`), pin 11 (`VBAT_IO`);
+- **FB2** separates the digital +3.3 V rail from +3.3VA.
+- **C5 and C7** are 10 µF decoupling capacitors on +3.3VA.
+- +3.3VA supplies:
+  - U3 pin 1 (`VDD_IN`), pin 10 (`VBAT`), and pin 11 (`VBAT_IO`);
   - U2 pin 6 (`VDD`);
-  - R3 pull-up 10 kΩ untuk NSS.
-- Tujuannya adalah menjaga arus switching digital dan noise SPI tidak masuk ke supply RF.
+  - R3 10 kΩ pull-up for NSS.
+- The objective is to keep digital switching current and SPI noise out of the RF supply.
 
-### 4. SX1262 dan DC-DC Internal
+### 4. SX1262 and Internal DC-DC
 
-- **U3** adalah SX1262IMLTRT, QFN-24 4×4 mm dengan exposed pad.
-- **Y1** adalah crystal 32 MHz 4-pin. Pin 2 dan 4 crystal di-ground-kan; SX1262 memakai kapasitor load internal yang dapat dikalibrasi.
-- **DIO3** (pin 6) tidak terhubung. Gen 1 tidak memakai TCXO.
-- **L1 15 µH** menghubungkan `VREG` (pin 7) ke `DCC_SW` (pin 9), mengaktifkan buck converter internal.
-- **C6 470 nF** adalah kapasitor DC-DC pada `VREG`.
-- **C9 100 nF** men-shunt `VR_PA` (pin 24) ke GND untuk impedansi rendah pada frekuensi RF.
-- **L2 27 nH** adalah RF choke yang menghubungkan `RFO` (pin 23) ke `VR_PA` (pin 24) untuk bias PA.
+- **U3** is the SX1262IMLTRT, QFN-24 4 × 4 mm with exposed pad.
+- **Y1** is a 32 MHz 4-pin crystal. Crystal pins 2 and 4 are grounded; the SX1262 uses internal, calibratable load capacitors.
+- **DIO3** (pin 6) is unconnected. Gen 1 does not use a TCXO.
+- **L1 15 µH** connects `VREG` (pin 7) to `DCC_SW` (pin 9), enabling the internal buck converter.
+- **C6 470 nF** is the DC-DC capacitor on `VREG`.
+- **C9 100 nF** shunts `VR_PA` (pin 24) to GND to provide a low RF impedance.
+- **L2 27 nH** is an RF choke connecting `RFO` (pin 23) to `VR_PA` (pin 24) for PA bias.
 
-Mode DC-DC internal menurunkan konsumsi arus receive dibanding mode LDO internal, tetapi membutuhkan layout induktor dan kapasitor yang rapat.
+The internal DC-DC mode reduces receive current compared with the internal LDO mode, but requires tight inductor and capacitor layout.
 
-### 5. Front-End RF: FL1 dan PE4259
+### 5. RF Front-End: FL1 and PE4259
 
 **FL1 — Johanson 0900FM15K0039**
 
 - Passband: **862–928 MHz**.
-- Impedansi sisi antena: 50 Ω.
-- Impedansi sisi transceiver: matching untuk SX1261/SX1262/LLCC68.
-- Insertion loss TX: **1,1 dB typical** (1,4 dB max).
-- Insertion loss RX: **1,5 dB typical** (2,0 dB max).
+- Antenna-side impedance: 50 Ω.
+- Transceiver-side impedance: matched to SX1261/SX1262/LLCC68.
+- TX insertion loss: **1.1 dB typical** (1.4 dB maximum).
+- RX insertion loss: **1.5 dB typical** (2.0 dB maximum).
 - Return loss: ≥ 10 dB.
-- Redaman harmonisa:
+- Harmonic attenuation:
   - 1724–1856 MHz: ≥ 20 dB;
   - 2586–2784 MHz: ≥ 40 dB;
   - 3448–3712 MHz: ≥ 40 dB.
 
-FL1 menggabungkan fungsi balun, matching, dan low-pass harmonic filter dalam satu IPD 0805. Ini mengurangi jumlah komponen dan variasi antar-unit dibanding matching network diskrit.
+FL1 combines the balun, impedance matching, and low-pass harmonic filter in a single 0805 IPD. This reduces component count and unit-to-unit variation compared with a discrete matching network.
 
 **U2 — PE4259**
 
 - SPDT reflective RF switch, 10 MHz–3 GHz.
-- Insertion loss typical 0,35 dB @ 1 GHz.
-- Isolation typical 30 dB @ 1 GHz.
-- Input P1dB typical +33,5 dBm pada 2,3–3,3 V.
-- Supply 1,8–3,3 V; Gen 1 memakai +3,3VA.
-- Kontrol single-pin: pin 4 (`CTRL`), pin 6 (`VDD`).
-- DIO2 HIGH → RFC ke RF1 (TX).
-- DIO2 LOW → RFC ke RF2 (RX).
+- Typical insertion loss: 0.35 dB at 1 GHz.
+- Typical isolation: 30 dB at 1 GHz.
+- Typical input P1dB: +33.5 dBm at 2.3–3.3 V.
+- Supply range: 1.8–3.3 V; Gen 1 uses +3.3VA.
+- Single-pin control: pin 4 (`CTRL`), pin 6 (`VDD`).
+- DIO2 HIGH → RFC to RF1 (TX).
+- DIO2 LOW → RFC to RF2 (RX).
 
-Karena SX1262 dapat dikonfigurasi agar DIO2 otomatis HIGH saat TX dan LOW saat RX, tidak ada GPIO tambahan yang dibutuhkan dari MCU host.
+Because the SX1262 can be configured to drive DIO2 HIGH during TX and LOW during RX, no additional host GPIO is required.
 
-### 6. DC Block dan Perhitungan Kapasitansi
+### 6. DC Blocks and Capacitance Calculation
 
-Tiga kapasitor 47 pF dipasang seri pada jalur RF:
+Three 47 pF capacitors are connected in series in the RF path:
 
-- **C10** pada `RF1_PATH` (TX);
-- **C11** pada `RF2_PATH` (RX);
-- **C8** tepat sebelum konektor SMA.
+- **C10** on `RF1_PATH` (TX);
+- **C11** on `RF2_PATH` (RX);
+- **C8** immediately before the SMA connector.
 
-Pada 923 MHz, reaktansi kapasitifnya adalah:
+At 923 MHz, the capacitive reactance is:
 
 ```text
 Xc = 1 / (2π × f × C)
    = 1 / (2π × 923×10^6 × 47×10^-12)
-   ≈ 3,67 Ω
+   ≈ 3.67 Ω
 ```
 
-Nilai ini cukup rendah dibanding impedansi sistem 50 Ω, sehingga insertion loss teoretis sangat kecil (≈ 0,006 dB). Fungsi utamanya adalah memblokir DC dari PA atau RF switch agar tidak masuk ke ground antena, sekaligus menjaga bias DC antar-blok tetap terpisah.
+This is low compared with the 50 Ω system impedance, so the theoretical insertion loss is negligible (≈ 0.006 dB). The primary function is to block DC from the PA or RF switch and prevent it from reaching antenna ground, while maintaining DC isolation between stages.
 
-### 7. Clock, Reset, dan Sinyal Kontrol
+### 7. Clock, Reset, and Control Signals
 
-| Sinyal | Pin SX1262 | Fungsi |
+| Signal | SX1262 pin | Function |
 | :--- | :--- | :--- |
-| `XTA` / `XTB` | 3 / 4 | Crystal 32 MHz |
-| `NRESET` | 15 | Reset aktif LOW |
-| `BUSY` | 14 | Indikator sibuk; harus diperiksa sebelum perintah SPI |
-| `DIO1` | 13 | IRQ radio yang dapat dikonfigurasi |
-| `DIO2` | 12 | Kontrol RF switch PE4259 |
-| `DIO3` | 6 | Tidak terhubung (tanpa TCXO) |
-| `NSS` | 19 | SPI slave select, pull-up 10 kΩ ke +3,3VA |
+| `XTA` / `XTB` | 3 / 4 | 32 MHz crystal |
+| `NRESET` | 15 | Active-LOW reset |
+| `BUSY` | 14 | Busy indicator; must be checked before SPI commands |
+| `DIO1` | 13 | Configurable radio IRQ |
+| `DIO2` | 12 | PE4259 RF switch control |
+| `DIO3` | 6 | Unconnected (no TCXO) |
+| `NSS` | 19 | SPI slave select, 10 kΩ pull-up to +3.3VA |
 
 ---
 
-## Pinout dan Antarmuka
+## Pinout and Interface
 
-### Header J2 — 1×11 Pin, 2,54 mm
+### J2 — 1 × 11 Header, 2.54 mm
 
-> **Koreksi dokumentasi:** README lama mencantumkan urutan `NSS, SCK, MOSI, MISO, RST, BUSY, DIO1, 3V3, GND, EN, 5V`. Berdasarkan netlist aktual, urutan pin **terbalik**. Tabel di bawah adalah pinout yang benar sesuai file PCB dan `netlist.ipc`.
+> **Documentation correction:** The legacy README listed the header order as `NSS, SCK, MOSI, MISO, RST, BUSY, DIO1, 3V3, GND, EN, 5V`. The actual netlist order is the reverse. The table below is the authoritative pinout from the PCB database and `netlist.ipc`.
 
-| Pin | Net aktual | Fungsi | Arah | Catatan |
+| Pin | Actual net | Function | Direction | Notes |
 | :---: | :--- | :--- | :--- | :--- |
-| **1** | `VBUS` | 5 V input/output | Power | Terhubung langsung ke VBUS USB-C; **jangan backfeed** saat USB tersambung |
-| **2** | `/ENABLE_LDO` | Enable LDO | Input | Pull-down internal 500 kΩ; harus HIGH untuk mengaktifkan U1 |
+| **1** | `VBUS` | 5 V input/output | Power | Directly connected to USB-C VBUS; **do not backfeed** while USB is connected |
+| **2** | `/ENABLE_LDO` | LDO enable | Input | Internal 500 kΩ pull-down; must be HIGH to enable U1 |
 | **3** | `GND` | Ground | Power | — |
-| **4** | `+3.3VA` | Rail 3,3 V analog/RF | Power | Output LDO yang difilter FB2; menyuplai U3 dan U2 |
-| **5** | `/DIO1` | DIO1 SX1262 | Output/IRQ | Dapat dipakai sebagai interrupt radio |
-| **6** | `/BUSY_LoRa` | BUSY SX1262 | Output | Harus LOW sebelum perintah SPI dikirim |
-| **7** | `/RESET_LoRa` | NRESET SX1262 | Input | Aktif LOW |
-| **8** | `/SPI.SPI_MISO` | SPI MISO | Output | 3,3 V logic |
-| **9** | `/SPI.SPI_MOSI` | SPI MOSI | Input | 3,3 V logic |
-| **10** | `/SPI.SPI_SCK` | SPI SCK | Input | Maksimum 16 MHz |
-| **11** | `/SPI.SPI_NSS` | SPI NSS | Input | Pull-up 10 kΩ ke +3,3VA melalui R3 |
+| **4** | `+3.3VA` | 3.3 V analog/RF rail | Power | LDO output filtered by FB2; supplies U3 and U2 |
+| **5** | `/DIO1` | SX1262 DIO1 | Output/IRQ | Can be used as radio interrupt |
+| **6** | `/BUSY_LoRa` | SX1262 BUSY | Output | Must be LOW before sending SPI commands |
+| **7** | `/RESET_LoRa` | SX1262 NRESET | Input | Active LOW |
+| **8** | `/SPI.SPI_MISO` | SPI MISO | Output | 3.3 V logic |
+| **9** | `/SPI.SPI_MOSI` | SPI MOSI | Input | 3.3 V logic |
+| **10** | `/SPI.SPI_SCK` | SPI SCK | Input | 16 MHz maximum |
+| **11** | `/SPI.SPI_NSS` | SPI NSS | Input | 10 kΩ pull-up to +3.3VA via R3 |
 
-**Urutan koneksi yang disarankan (dari pin 1):**
+**Recommended wiring order (pin 1 first):**
 
 ```text
 1  5V/VBUS
@@ -379,156 +379,156 @@ Nilai ini cukup rendah dibanding impedansi sistem 50 Ω, sehingga insertion loss
 
 ### U3 — SX1262IMLTRT (QFN-24 + EP)
 
-| Pin | Nama | Net Gen 1 | Fungsi |
+| Pin | Name | Gen 1 net | Function |
 | :---: | :--- | :--- | :--- |
 | EP | GND | `GND` | Exposed pad ground |
-| 1 | `VDD_IN` | `+3.3VA` | Input supply PA regulator |
+| 1 | `VDD_IN` | `+3.3VA` | PA regulator input supply |
 | 2 | `GND` | `GND` | Ground |
 | 3 | `XTA` | `Net-(U3-XTA)` | Crystal / external reference |
 | 4 | `XTB` | `Net-(U3-XTB)` | Crystal |
 | 5 | `GND` | `GND` | Ground |
-| 6 | `DIO3` | *unconnected* | Tidak dipakai; tanpa TCXO |
-| 7 | `VREG` | `Net-(U3-VREG)` | Output regulator internal; ke L1/C6 |
+| 6 | `DIO3` | *unconnected* | Unused; no TCXO |
+| 7 | `VREG` | `Net-(U3-VREG)` | Internal regulator output; to L1/C6 |
 | 8 | `GND` | `GND` | Ground |
-| 9 | `DCC_SW` | `Net-(U3-DCC_SW)` | Switch output DC-DC; ke L1 |
-| 10 | `VBAT` | `+3.3VA` | Supply RFIC |
-| 11 | `VBAT_IO` | `+3.3VA` | Supply I/O digital |
-| 12 | `DIO2` | `/DIO2` | Kontrol RF switch |
+| 9 | `DCC_SW` | `Net-(U3-DCC_SW)` | DC-DC switch output; to L1 |
+| 10 | `VBAT` | `+3.3VA` | RFIC supply |
+| 11 | `VBAT_IO` | `+3.3VA` | Digital I/O supply |
+| 12 | `DIO2` | `/DIO2` | RF switch control |
 | 13 | `DIO1` | `/DIO1` | IRQ |
 | 14 | `BUSY` | `/BUSY_LoRa` | Busy indicator |
-| 15 | `NRESET` | `/RESET_LoRa` | Reset aktif LOW |
+| 15 | `NRESET` | `/RESET_LoRa` | Active-LOW reset |
 | 16 | `MISO` | `/SPI.SPI_MISO` | SPI MISO |
 | 17 | `MOSI` | `/SPI.SPI_MOSI` | SPI MOSI |
 | 18 | `SCK` | `/SPI.SPI_SCK` | SPI clock |
 | 19 | `NSS` | `/SPI.SPI_NSS` | SPI slave select |
 | 20 | `GND` | `GND` | Ground |
-| 21 | `RFI_P` | `/RF_P` | Input receiver diferensial |
-| 22 | `RFI_N` | `/RF_N` | Input receiver diferensial |
-| 23 | `RFO` | `/RFO_TX` | Output transmitter |
-| 24 | `VR_PA` | `Net-(U3-VR_PA)` | Supply PA; C9 dan L2 |
+| 21 | `RFI_P` | `/RF_P` | Differential receiver input |
+| 22 | `RFI_N` | `/RF_N` | Differential receiver input |
+| 23 | `RFO` | `/RFO_TX` | Transmitter output |
+| 24 | `VR_PA` | `Net-(U3-VR_PA)` | PA supply; C9 and L2 |
 
 ### U1 — TPS7A2033PDBVR (SOT-23-5)
 
-| Pin | Nama | Net Gen 1 | Fungsi |
+| Pin | Name | Gen 1 net | Function |
 | :---: | :--- | :--- | :--- |
-| 1 | `IN` | `+5V` | Input 5 V |
+| 1 | `IN` | `+5V` | 5 V input |
 | 2 | `GND` | `GND` | Ground |
-| 3 | `EN` | `/ENABLE_LDO` | Enable, aktif HIGH |
+| 3 | `EN` | `/ENABLE_LDO` | Enable, active HIGH |
 | 4 | `NC` | *unconnected* | Not connected |
-| 5 | `OUT` | `+3.3V` | Output 3,3 V |
+| 5 | `OUT` | `+3.3V` | 3.3 V output |
 
 ### U2 — PE4259 (SC-70-6)
 
-| Pin | Nama | Net Gen 1 | Fungsi |
+| Pin | Name | Gen 1 net | Function |
 | :---: | :--- | :--- | :--- |
-| 1 | `RF1` | `/RF1_PATH` | Port TX (melalui C10) |
+| 1 | `RF1` | `/RF1_PATH` | TX port (via C10) |
 | 2 | `GND` | `GND` | Ground |
-| 3 | `RF2` | `/RF2_PATH` | Port RX (melalui C11) |
-| 4 | `CTRL` | `/DIO2` | Kontrol switch |
-| 5 | `RFC` | `/ANT` | Common ke SMA (melalui C8) |
-| 6 | `VDD` | `+3.3VA` | Supply 3,3 V |
+| 3 | `RF2` | `/RF2_PATH` | RX port (via C11) |
+| 4 | `CTRL` | `/DIO2` | Switch control |
+| 5 | `RFC` | `/ANT` | Common port to SMA (via C8) |
+| 6 | `VDD` | `+3.3VA` | 3.3 V supply |
 
-**Tabel kebenaran PE4259:**
+**PE4259 truth table:**
 
-| DIO2 | Jalur aktif | Mode |
+| DIO2 | Active path | Mode |
 | :---: | :--- | :--- |
 | HIGH | RFC → RF1 | TX |
 | LOW | RFC → RF2 | RX |
 
 ### FL1 — Johanson 0900FM15K0039
 
-| Pin | Nama | Net Gen 1 | Fungsi |
+| Pin | Name | Gen 1 net | Function |
 | :---: | :--- | :--- | :--- |
-| 1 | `RFO` | `/RFO_TX` | Input TX dari SX1262 |
+| 1 | `RFO` | `/RFO_TX` | TX input from SX1262 |
 | 2 | `GND` | `GND` | Ground |
-| 3 | `RFI_N` | `/RF_N` | Output RX diferensial |
-| 4 | `RFI_P` | `/RF_P` | Output RX diferensial |
+| 3 | `RFI_N` | `/RF_N` | Differential RX output |
+| 4 | `RFI_P` | `/RF_P` | Differential RX output |
 | 5 | `GND` | `GND` | Ground |
-| 6 | `SW_RFI` | `Net-(FL1-SW_RFI)` | RX switch path; ke C11 |
+| 6 | `SW_RFI` | `Net-(FL1-SW_RFI)` | RX switch path; to C11 |
 | 7 | `GND` | `GND` | Ground |
-| 8 | `SW_RFO` | `Net-(FL1-SW_RFO)` | TX switch path; ke C10 |
+| 8 | `SW_RFO` | `Net-(FL1-SW_RFO)` | TX switch path; to C10 |
 | 9 | `GND` | `GND` | Ground |
 | 10 | `GND` | `GND` | Ground |
 
-### Test Point
+### Test Points
 
-| Test point | Net | Fungsi |
+| Test point | Net | Function |
 | :--- | :--- | :--- |
-| TP1, TP2, TP4, TP6 | `GND` | Plated hole 2,0 mm di sudut board; dapat dipakai sebagai mounting/test point |
-| TP3 | `+3.3V` | Verifikasi output LDO |
-| TP5 | `+5V` | Verifikasi rail setelah FB1/D2 |
+| TP1, TP2, TP4, TP6 | `GND` | 2.0 mm plated corner holes; usable as mounting/test points |
+| TP3 | `+3.3V` | LDO output verification |
+| TP5 | `+5V` | Post-FB1/D2 rail verification |
 
-### Net Utama
+### Key Nets
 
-| Net | Deskripsi |
+| Net | Description |
 | :--- | :--- |
-| `VBUS` | 5 V langsung dari USB-C atau J2 pin 1 |
-| `+5V` | Rail setelah FB1 dan D2 |
-| `+3.3V` | Output LDO |
-| `+3.3VA` | Rail analog/RF setelah FB2 |
-| `/SPI.SPI_*` | Bus SPI ke SX1262 |
-| `/DIO1`, `/DIO2`, `/BUSY_LoRa`, `/RESET_LoRa` | Sinyal kontrol/status SX1262 |
-| `/RFO_TX`, `/RF_P`, `/RF_N` | Jalur RF antara SX1262 dan FL1 |
-| `/RF1_PATH`, `/RF2_PATH`, `/ANT` | Jalur RF antara FL1, PE4259, dan SMA |
+| `VBUS` | 5 V directly from USB-C or J2 pin 1 |
+| `+5V` | Rail after FB1 and D2 |
+| `+3.3V` | LDO output |
+| `+3.3VA` | Analog/RF rail after FB2 |
+| `/SPI.SPI_*` | SPI bus to SX1262 |
+| `/DIO1`, `/DIO2`, `/BUSY_LoRa`, `/RESET_LoRa` | SX1262 control/status signals |
+| `/RFO_TX`, `/RF_P`, `/RF_N` | RF path between SX1262 and FL1 |
+| `/RF1_PATH`, `/RF2_PATH`, `/ANT` | RF path between FL1, PE4259, and SMA |
 
 ---
 
-## PCB, Stack-up, dan Layout
+## PCB, Stack-up, and Layout
 
-### Dimensi dan Statistik
+### Dimensions and Statistics
 
-| Parameter | Nilai |
+| Parameter | Value |
 | :--- | :--- |
-| **Outline aktual (`Edge.Cuts`)** | 65,4 × 25,45 mm |
-| **Tebal board** | 1,6 mm |
-| **Jumlah layer copper** | 2 (F.Cu, B.Cu) |
-| **Jumlah footprint** | 39 (termasuk logo dan footprint kustom) |
-| **Jumlah pad** | 138 |
-| **Jumlah via** | 134 |
-| **Jumlah segmen track** | 229 |
-| **Jumlah net** | 39 |
+| **Actual outline (`Edge.Cuts`)** | 65.4 × 25.45 mm |
+| **Board thickness** | 1.6 mm |
+| **Copper layers** | 2 (F.Cu, B.Cu) |
+| **Footprints** | 39 (including logos and custom footprints) |
+| **Pads** | 138 |
+| **Vias** | 134 |
+| **Track segments** | 229 |
+| **Nets** | 39 |
 | **Unrouted** | 0 |
 
-> **Catatan audit:** dokumen lama menyebut 70 × 20 mm. Angka tersebut tidak sesuai dengan outline aktual di file PCB. Gunakan **65,4 × 25,45 mm** untuk mechanical/enclosure. Lihat AUD-02.
+> **Audit note:** The legacy document states 70 × 20 mm. That does not match the actual PCB outline. Use **65.4 × 25.45 mm** for mechanical/enclosure work. See AUD-02.
 
 ### Stack-up
 
-| Lapisan | Material / tipe | Ketebalan |
+| Layer | Material / type | Thickness |
 | :--- | :--- | :--- |
 | F.SilkS | Top silkscreen | — |
 | F.Paste | Top solder paste | — |
-| F.Mask | Top solder mask | 0,01 mm |
-| F.Cu | Copper | 0,035 mm |
-| Dielectric 1 | FR-4 core, εᵣ = 4,5, tanδ = 0,02 | 1,51 mm |
-| B.Cu | Copper | 0,035 mm |
-| B.Mask | Bottom solder mask | 0,01 mm |
+| F.Mask | Top solder mask | 0.01 mm |
+| F.Cu | Copper | 0.035 mm |
+| Dielectric 1 | FR-4 core, εᵣ = 4.5, tanδ = 0.02 | 1.51 mm |
+| B.Cu | Copper | 0.035 mm |
+| B.Mask | Bottom solder mask | 0.01 mm |
 | B.SilkS | Bottom silkscreen | — |
 
-Total tebal ≈ **1,6 mm**. Stack-up ini adalah JLC0216A 2-layer standar, bukan controlled-impedance stack-up.
+Total thickness ≈ **1.6 mm**. This is the standard JLC0216A 2-layer stack-up, not a controlled-impedance stack-up.
 
-### Peran Layer
+### Layer Roles
 
-| Layer | Peran |
+| Layer | Role |
 | :--- | :--- |
-| **F.Cu** | Mayoritas komponen, distribusi daya, SPI, dan jalur RF CPWG |
-| **B.Cu** | Ground plane utama dan referensi return path; routing sinyal minimal |
-| **F.SilkS** | Legend komponen dan orientasi |
-| **B.SilkS** | Label header dan artwork; perlu diperiksa orientasinya |
+| **F.Cu** | Most components, power distribution, SPI, and RF CPWG routing |
+| **B.Cu** | Primary ground plane and return path reference; minimal signal routing |
+| **F.SilkS** | Component legend and orientation |
+| **B.SilkS** | Header labels and artwork; orientation must be verified |
 
-### Strategi Layout
+### Layout Strategy
 
-- Ground plane B.Cu dibuat menerus di bawah jalur RF.
-- 134 via stitching menjaga F.Cu dan B.Cu tetap pada potensial yang sama.
-- Via fencing dipasang di sisi jalur RF dari FL1 → PE4259 → C8 → SMA untuk membatasi medan dan mengurangi crosstalk.
-- Jalur SPI dan kontrol DIO dijauhkan dari jalur RF dan crystal.
-- Crystal 32 MHz diletakkan dekat U3 dengan ground guard.
-- Semua copper pour diikat ke GND; tidak ada copper floating.
-- RF path dibuat sependek mungkin, tanpa stub, dan menghindari perubahan lebar mendadak.
-- Empat plated hole 2,0 mm di sudut berfungsi sebagai mounting/test point GND.
+- The B.Cu ground plane is continuous beneath the RF path.
+- 134 stitching vias keep F.Cu and B.Cu at the same potential.
+- Via fencing flanks the RF path from FL1 → PE4259 → C8 → SMA to contain the field and reduce crosstalk.
+- SPI and DIO control traces are kept away from the RF path and crystal.
+- The 32 MHz crystal is placed close to U3 with a ground guard.
+- All copper pours are tied to GND; no floating copper.
+- The RF path is kept as short as possible, without stubs or abrupt width changes.
+- Four 2.0 mm plated corner holes provide GND mounting/test points.
 
-### Analisis Impedansi 50 Ω
+### 50 Ω Impedance Analysis
 
-Pada 920–923 MHz, trace copper harus diperlakukan sebagai transmission line. Ketika impedansi transceiver (50 Ω), trace (Z₀), dan antena (50 Ω) tidak cocok, terjadi refleksi:
+At 920–923 MHz, the copper trace must be treated as a transmission line. When the transceiver (50 Ω), trace (Z₀), and antenna (50 Ω) are not matched, reflections occur:
 
 ```text
 Γ = (Z_L − Z₀) / (Z_L + Z₀)
@@ -537,58 +537,58 @@ Return loss (dB) = −20 log10(|Γ|)
 Mismatch loss (dB) = −10 log10(1 − |Γ|²)
 ```
 
-Parameter analisis:
+Analysis parameters:
 
-- FR-4, εᵣ = 4,5;
-- H = 1,6 mm;
-- T = 0,035 mm;
+- FR-4, εᵣ = 4.5;
+- H = 1.6 mm;
+- T = 0.035 mm;
 - f = 925 MHz;
-- trace CPWG dengan ground plane.
+- CPWG with ground plane.
 
-| Skenario | Tipe trace | W (mm) | S (mm) | H (mm) | Z₀ (Ω) | Status |
+| Scenario | Trace type | W (mm) | S (mm) | H (mm) | Z₀ (Ω) | Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Desain aktual Gen 1** | CPWG + ground | 0,32 | 0,20 | 1,60 | **76,45** | Mismatch (terlalu tinggi) |
-| Target 50 Ω pada stack yang sama | CPWG + ground | 1,08 | 0,20 | 1,60 | 50,00 | Secara teori 50 Ω, tetapi terlalu lebar |
-| Rekomendasi JLCPCB | Microstrip single-ended | 2,69 | — | 1,43 | 50,00 | Tidak praktis untuk pad 0402/0603 |
+| **Actual Gen 1 design** | CPWG + ground | 0.32 | 0.20 | 1.60 | **76.45** | Mismatch (too high) |
+| 50 Ω target on same stack | CPWG + ground | 1.08 | 0.20 | 1.60 | 50.00 | Theoretically 50 Ω, but too wide |
+| JLCPCB recommendation | Single-ended microstrip | 2.69 | — | 1.43 | 50.00 | Impractical for 0402/0603 pads |
 
-**Konsekuensi:**
+**Consequences:**
 
 | Z₀ | Γ | VSWR | Return loss | Mismatch loss |
 | :---: | :---: | :---: | :---: | :---: |
-| 76,45 Ω | 0,209 | 1,53 : 1 | 13,6 dB | ≈ 0,19 dB |
-| 40 Ω | −0,111 | 1,25 : 1 | 19,1 dB | ≈ 0,05 dB |
-| 30 Ω | −0,250 | 1,67 : 1 | 12,0 dB | ≈ 0,28 dB |
+| 76.45 Ω | 0.209 | 1.53 : 1 | 13.6 dB | ≈ 0.19 dB |
+| 40 Ω | −0.111 | 1.25 : 1 | 19.1 dB | ≈ 0.05 dB |
+| 30 Ω | −0.250 | 1.67 : 1 | 12.0 dB | ≈ 0.28 dB |
 
-Angka 30–40 Ω berasal dari catatan **measured** pada title block PCB. Angka 76,45 Ω berasal dari perhitungan desain di technical report. Keduanya menunjukkan mismatch terhadap 50 Ω, tetapi nilainya tidak konsisten. Metode pengukuran 30–40 Ω tidak terdokumentasi, sehingga angka tersebut belum bisa dianggap final. Lihat AUD-03.
+The 30–40 Ω figure comes from the **measured** note in the PCB title block. The 76.45 Ω figure comes from the design calculation in the technical report. Both indicate a mismatch relative to 50 Ω, but the values are inconsistent. The measurement method for 30–40 Ω is undocumented and should not be treated as final. See AUD-03.
 
-**Mengapa Gen 2 memakai 4-layer:**
+**Why Gen 2 uses a 4-layer stack-up:**
 
-- Pada 2-layer 1,6 mm, 50 Ω CPWG membutuhkan trace sangat lebar (≈ 1,08 mm).
-- Trace lebar tidak kompatibel dengan pad 0402/0603 dan footprint PE4259, sehingga menimbulkan discontinuity kapasitif di setiap transisi.
-- Dengan 4-layer dan prepreg ≈ 0,20 mm ke internal ground plane, 50 Ω CPWG bisa dicapai pada lebar ≈ 0,34 mm.
-- Solusi 4-layer menjaga manufacturability, konsistensi impedansi, dan memungkinkan ground plane internal yang menerus.
+- On a 2-layer 1.6 mm board, a 50 Ω CPWG requires a very wide trace (≈ 1.08 mm).
+- A wide trace is incompatible with 0402/0603 pads and the PE4259 footprint, creating capacitive discontinuities at every transition.
+- With a 4-layer stack-up and ≈ 0.20 mm prepreg to an internal ground plane, 50 Ω CPWG can be achieved at ≈ 0.34 mm width.
+- The 4-layer approach preserves manufacturability, impedance consistency, and a continuous internal ground plane.
 
 <details>
-<summary>Lihat screenshot perhitungan impedansi</summary>
+<summary>View impedance calculator screenshots</summary>
 
-| Actual Gen 1 (76,45 Ω) | Target 50 Ω CPWG |
+| Actual Gen 1 (76.45 Ω) | 50 Ω CPWG target |
 | :---: | :---: |
 | ![Actual impedance](DOCUMENTATION/ACTUAL_IMPEDANCE.png) | ![Target impedance](DOCUMENTATION/TARGET_IMPEDANCE.png) |
 
-| Rekomendasi JLCPCB |
+| JLCPCB recommendation |
 | :---: |
 | ![JLCPCB recommended impedance](DOCUMENTATION/JLCPCB_RECOMMENDED_IMPEDANCE.png) |
 
 </details>
 
-### Preview PCB
+### PCB Preview
 
 | Top View (3D Render) | Bottom View (3D Render) |
 | :---: | :---: |
 | ![Top view](DOCUMENTATION/TOP_VIEW.png) | ![Bottom view](DOCUMENTATION/BOTTOM_VIEW.png) |
 
 <details>
-<summary>Lihat layout per layer</summary>
+<summary>View layer-by-layer layout</summary>
 
 | Whole Layout | F.Cu | B.Cu |
 | :---: | :---: | :---: |
@@ -596,7 +596,7 @@ Angka 30–40 Ω berasal dari catatan **measured** pada title block PCB. Angka 7
 
 </details>
 
-**File schematic:**
+**Schematic files:**
 
 - [Schematic PDF](REPORTS/LoRa_Communication_Module.pdf)
 - [Schematic SVG](REPORTS/LoRa_Communication_Module.svg)
@@ -604,132 +604,132 @@ Angka 30–40 Ω berasal dari catatan **measured** pada title block PCB. Angka 7
 
 ---
 
-## BOM dan Manufaktur
+## BOM and Manufacturing
 
-### Ringkasan BOM
+### BOM Summary
 
-| Designator | Nilai | Footprint | Fungsi |
+| Designator | Value | Footprint | Function |
 | :--- | :--- | :--- | :--- |
-| C1, C3, C5, C7 | 10 µF | 1206 | Bulk/decoupling +5 V, +3,3 V, +3,3VA |
-| C10, C11, C8 | 47 pF | 0805 | DC block jalur RF |
-| C2 | 100 nF | 0603 | Decoupling VBUS |
-| C4 | 10 µF | CP_EIA-3216-18_Kemet-A | Bulk tantalum pada +5 V; **polaritas perlu diperhatikan** |
-| C6 | 470 nF | 1206 | Kapasitor DC-DC `VREG` |
-| C9 | 100 nF | 0805 | Shunt `VR_PA` |
-| D1 | SMBJ5.0A | SMB | TVS VBUS |
-| D2 | SS34 | SMA | Schottky seri VBUS → +5 V |
-| FB1 | Ferrite bead | 0805 | Filter VBUS |
-| FB2 | Ferrite bead | 0805 | Isolasi +3,3 V → +3,3VA |
+| C1, C3, C5, C7 | 10 µF | 1206 | Bulk/decoupling for +5 V, +3.3 V, +3.3VA |
+| C10, C11, C8 | 47 pF | 0805 | RF DC blocks |
+| C2 | 100 nF | 0603 | VBUS decoupling |
+| C4 | 10 µF | CP_EIA-3216-18_Kemet-A | +5 V bulk tantalum; **polarity-sensitive** |
+| C6 | 470 nF | 1206 | `VREG` DC-DC capacitor |
+| C9 | 100 nF | 0805 | `VR_PA` shunt |
+| D1 | SMBJ5.0A | SMB | VBUS TVS |
+| D2 | SS34 | SMA | Series Schottky, VBUS → +5 V |
+| FB1 | Ferrite bead | 0805 | VBUS filter |
+| FB2 | Ferrite bead | 0805 | +3.3 V → +3.3VA isolation |
 | FL1 | 0900FM15K0039 | Johanson balun/filter | Balun + harmonic filter |
-| J1 | USB-C 16P | USB4105-xx-A | Input 5 V |
-| J2 | 1×11 pin | 2,54 mm header | Antarmuka host |
-| J3 | SMA | Amphenol 132289 edge-mount | Konektor antena 50 Ω |
-| L1 | 15 µH | LQH2MCN150K02L | Induktor DC-DC internal SX1262 |
-| L2 | 27 nH | 0603 | RF choke bias PA |
-| R1, R2 | 5,1 kΩ | 0603 | CC1/CC2 USB-C |
-| R3 | 10 kΩ | 0603 | Pull-up NSS |
-| TP1, TP2, TP4, TP6 | GND | Plated hole 2,0 mm | Mounting/test point |
-| TP3 | +3,3 V | Test pad 2,0 × 2,0 mm | Test point |
-| TP5 | +5 V | Test pad 2,0 × 2,0 mm | Test point |
-| U1 | TPS7A2033PDBVR | SOT-23-5 | LDO 3,3 V ultra-low-noise |
+| J1 | USB-C 16P | USB4105-xx-A | 5 V input |
+| J2 | 1 × 11 pin | 2.54 mm header | Host interface |
+| J3 | SMA | Amphenol 132289 edge-mount | 50 Ω antenna connector |
+| L1 | 15 µH | LQH2MCN150K02L | SX1262 internal DC-DC inductor |
+| L2 | 27 nH | 0603 | PA bias RF choke |
+| R1, R2 | 5.1 kΩ | 0603 | USB-C CC1/CC2 |
+| R3 | 10 kΩ | 0603 | NSS pull-up |
+| TP1, TP2, TP4, TP6 | GND | 2.0 mm plated hole | Mounting/test points |
+| TP3 | +3.3 V | 2.0 × 2.0 mm test pad | Test point |
+| TP5 | +5 V | 2.0 × 2.0 mm test pad | Test point |
+| U1 | TPS7A2033PDBVR | SOT-23-5 | 3.3 V ultra-low-noise LDO |
 | U2 | PE4259 | SC-70-6 | SPDT RF switch |
-| U3 | SX1262IMLTRT | QFN-24 4×4 mm | Transceiver LoRa |
-| Y1 | 32 MHz | Crystal 3225 4-pin | Referensi clock |
+| U3 | SX1262IMLTRT | QFN-24 4 × 4 mm | LoRa transceiver |
+| Y1 | 32 MHz | Crystal 3225 4-pin | Clock reference |
 
-**Total komponen:** 34 unit (25 baris BOM, termasuk test point dan konektor).
+**Total component count:** 34 units (25 BOM lines, including test points and connectors).
 
-> **Catatan manufaktur:** kolom `LCSC Part #` pada [`PRODUCTION_FILES/bom.csv`](PRODUCTION_FILES/bom.csv) masih kosong. BOM ini belum siap langsung untuk JLCPCB assembly tanpa pemetaan part number. Lihat AUD-04.
+> **Manufacturing note:** The `LCSC Part #` column in [`PRODUCTION_FILES/bom.csv`](PRODUCTION_FILES/bom.csv) is empty. This BOM is not ready for direct JLCPCB assembly without part-number mapping. See AUD-04.
 
-### File Produksi
+### Production Files
 
-| File | Isi |
+| File | Contents |
 | :--- | :--- |
-| [`PRODUCTION_FILES/LoRa_Node_Project_-_GEN_1_1.zip`](PRODUCTION_FILES/LoRa_Node_Project_-_GEN_1_1.zip) | Gerber, drill, dan file fabrikasi |
+| [`PRODUCTION_FILES/LoRa_Node_Project_-_GEN_1_1.zip`](PRODUCTION_FILES/LoRa_Node_Project_-_GEN_1_1.zip) | Gerber, drill, and fabrication files |
 | [`PRODUCTION_FILES/bom.csv`](PRODUCTION_FILES/bom.csv) | Bill of Materials |
-| [`PRODUCTION_FILES/positions.csv`](PRODUCTION_FILES/positions.csv) | Posisi komponen / CPL |
-| [`PRODUCTION_FILES/designators.csv`](PRODUCTION_FILES/designators.csv) | Daftar designator |
-| [`PRODUCTION_FILES/netlist.ipc`](PRODUCTION_FILES/netlist.ipc) | Netlist IPC-D-356A |
+| [`PRODUCTION_FILES/positions.csv`](PRODUCTION_FILES/positions.csv) | Component positions / CPL |
+| [`PRODUCTION_FILES/designators.csv`](PRODUCTION_FILES/designators.csv) | Designator list |
+| [`PRODUCTION_FILES/netlist.ipc`](PRODUCTION_FILES/netlist.ipc) | IPC-D-356A netlist |
 
-### Catatan Assembly
+### Assembly Notes
 
-- **C4** adalah tantalum 10 µF pada rail +5 V. Footprint asli memiliki polaritas terbalik terhadap schematic; saat assembly manual, C4 dirotasi 180°. File `positions.csv` masih mencatat C4 pada rotasi 0°, sehingga CPL tersebut **tidak boleh** dipakai apa adanya. Untuk batch berikutnya, perbaiki footprint dan CPL sebelum fabrikasi.
-- **D1** dan **D2** adalah diode; periksa arah katoda.
-- **U3** QFN-24 memiliki exposed pad; pastikan solder paste dan reflow sesuai.
-- **FL1** adalah IPD 0805 dengan pin 1 sebagai `RFO`; periksa orientasi.
-- **J2 pin 1** adalah VBUS/5 V. Verifikasi dengan continuity test sebelum menyambungkan host.
-- **J3** adalah SMA edge-mount; pastikan center pin terhubung ke C8/U2 dan shield ke GND.
-- Gunakan ESD precaution saat menangani SX1262, PE4259, dan FL1.
+- **C4** is a 10 µF tantalum capacitor on the +5 V rail. The original footprint has reversed polarity relative to the schematic; during manual assembly, C4 was rotated 180°. `positions.csv` still records C4 at 0° rotation, so the CPL **must not** be used as-is. Correct the footprint and CPL before the next build.
+- **D1** and **D2** are diodes; verify cathode orientation.
+- **U3** is a QFN-24 with exposed pad; ensure correct solder paste and reflow.
+- **FL1** is an 0805 IPD with pin 1 as `RFO`; verify orientation.
+- **J2 pin 1** is VBUS/5 V. Verify continuity before connecting a host.
+- **J3** is an SMA edge-mount; verify center pin connection to C8/U2 and shield connection to GND.
+- Use ESD precautions when handling the SX1262, PE4259, and FL1.
 
 ---
 
-## Errata dan Audit
+## Errata and Audit
 
-Bagian ini menggabungkan errata dari technical report dengan hasil audit ulang terhadap file desain. Tujuannya adalah memisahkan **temuan desain** dari **kesalahan dokumentasi**.
+This section combines the errata from the technical report with the results of a re-audit against the design database. The intent is to separate **design issues** from **documentation errors**.
 
-### Ringkasan Temuan
+### Summary of Findings
 
-| ID | Tingkat | Temuan | Dampak | Status |
+| ID | Severity | Finding | Impact | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **ERR-01** | Tinggi | Impedansi RF ≈ 76,45 Ω, bukan 50 Ω | Mismatch, range terbatas, PA stress | Diterima; Gen 2 4-layer |
-| **ERR-02** | Tinggi | Polaritas C4 terbalik terhadap footprint | Risiko kerusakan/ledakan tantalum | Workaround rotasi 180° |
-| **AUD-01** | Tinggi | Urutan pin J2 di README lama terbalik | Risiko miswiring daya/SPI | README dikoreksi |
-| **AUD-02** | Sedang | Dimensi board lama 70 × 20 mm | Risiko enclosure tidak cocok | Dikoreksi ke 65,4 × 25,45 mm |
-| **AUD-03** | Sedang | Angka measured 30–40 Ω vs calculated 76,45 Ω | Ketidakpastian impedansi aktual | Perlu VNA/TDR |
-| **AUD-04** | Sedang | LCSC part number kosong di BOM | Tidak bisa langsung assembly | Perlu pemetaan part |
-| **AUD-05** | Sedang | J2 pin 1 adalah VBUS mentah | Risiko backfeed USB | Beri warning penggunaan |
-| **AUD-06** | Rendah | DIO3 tidak terhubung / tanpa TCXO | Tidak boleh konfigurasi TCXO | By design |
-| **AUD-07** | Rendah | FL1 passband berakhir di 928 MHz | Margin tipis di 923 MHz | Perlu verifikasi |
+| **ERR-01** | High | RF impedance ≈ 76.45 Ω instead of 50 Ω | Mismatch, reduced range, PA stress | Accepted; Gen 2 uses 4-layer |
+| **ERR-02** | High | C4 polarity reversed relative to footprint | Tantalum damage/rupture risk | 180° rotation workaround |
+| **AUD-01** | High | J2 pin order in legacy README reversed | Power/SPI miswiring risk | README corrected |
+| **AUD-02** | Medium | Legacy board dimensions 70 × 20 mm | Enclosure fit risk | Corrected to 65.4 × 25.45 mm |
+| **AUD-03** | Medium | Measured 30–40 Ω vs calculated 76.45 Ω | Actual impedance uncertain | VNA/TDR required |
+| **AUD-04** | Medium | LCSC part numbers missing from BOM | Cannot assemble directly | Part mapping required |
+| **AUD-05** | Medium | J2 pin 1 is raw VBUS | USB backfeed risk | Usage warning added |
+| **AUD-06** | Low | DIO3 unconnected / no TCXO | TCXO configuration will fail | By design |
+| **AUD-07** | Low | FL1 passband ends at 928 MHz | Limited margin at 923 MHz | Verification required |
 
 ### ERR-01 — RF Impedance Mismatch
 
-**Bukti:**
+**Evidence:**
 
-- Trace RF aktual: CPWG W = 0,32 mm, S = 0,20 mm, H = 1,6 mm.
-- Hasil kalkulasi: Z₀ ≈ 76,45 Ω.
-- Target sistem: 50 Ω.
-- Untuk 50 Ω pada stack yang sama, W harus ≈ 1,08 mm (CPWG) atau 2,69 mm (microstrip).
+- Actual RF trace: CPWG W = 0.32 mm, S = 0.20 mm, H = 1.6 mm.
+- Calculated result: Z₀ ≈ 76.45 Ω.
+- System target: 50 Ω.
+- For 50 Ω on the same stack, W must be ≈ 1.08 mm (CPWG) or 2.69 mm (microstrip).
 
-**Dampak:**
+**Impact:**
 
-- Refleksi dan VSWR > 1,5 : 1.
-- Mismatch loss sekitar 0,19 dB pada 76,45 Ω.
-- Range dan efisiensi PA berkurang; PA dapat mengalami stress pada daya tinggi.
-- Board tidak cocok untuk pengujian jarak jauh atau sertifikasi RF.
+- Reflection and VSWR > 1.5 : 1.
+- Mismatch loss of approximately 0.19 dB at 76.45 Ω.
+- Reduced range and PA efficiency; the PA may be stressed at high output power.
+- The board is not suitable for long-range or RF certification testing.
 
-**Mitigasi:**
+**Mitigation:**
 
-- Gunakan hanya untuk pengujian laboratorium jarak pendek.
-- Gunakan attenuator/load 50 Ω saat pengujian TX.
-- Jangan mengoperasikan daya maksimum tanpa pengukuran.
-- Gen 2: pindah ke 4-layer dengan internal ground plane, H ≈ 0,20 mm, W ≈ 0,34 mm.
+- Use only for short-range laboratory evaluation.
+- Use a 50 Ω attenuator/load during TX testing.
+- Do not operate at maximum power without measurement.
+- Gen 2: migrate to a 4-layer stack-up with an internal ground plane, H ≈ 0.20 mm, W ≈ 0.34 mm.
 
-### ERR-02 — Polaritas C4
+### ERR-02 — C4 Polarity
 
-**Bukti:**
+**Evidence:**
 
-- C4 adalah kapasitor tantalum 10 µF pada rail +5 V.
-- Pada footprint `CP_EIA-3216-18_Kemet-A`, pin 1 adalah terminal positif.
-- Netlist Gen 1: pin 1 C4 = `GND`, pin 2 = `+5V`.
-- Artinya, polaritas footprint terbalik terhadap schematic.
+- C4 is a 10 µF tantalum capacitor on the +5 V rail.
+- In the `CP_EIA-3216-18_Kemet-A` footprint, pin 1 is the positive terminal.
+- Gen 1 netlist: C4 pin 1 = `GND`, pin 2 = `+5V`.
+- Therefore, the footprint polarity is reversed relative to the schematic.
 
-**Dampak:**
+**Impact:**
 
-- Tantalum dapat rusak, memanas, atau gagal jika dipasang dengan polaritas salah.
-- Dapat menyebabkan short pada rail +5 V.
+- A tantalum capacitor installed with incorrect polarity can overheat, fail, or rupture.
+- A short on the +5 V rail is possible.
 
-**Mitigasi:**
+**Mitigation:**
 
-- Saat assembly manual, rotasi C4 180°.
-- Tandai board/prototype dengan jelas.
-- Gen 2: perbaiki orientasi footprint dan tambahkan DRC/ERM check.
+- During manual assembly, rotate C4 by 180°.
+- Clearly mark the prototype.
+- Gen 2: correct the footprint orientation and add DRC/ERC checks.
 
-> **Koreksi dokumentasi:** technical report menyebut C4 sebagai “LDO output capacitor”. Berdasarkan netlist, C4 berada di **rail +5 V input**, bukan output LDO. Ini adalah koreksi dokumentasi, bukan perubahan desain.
+> **Documentation correction:** The technical report refers to C4 as the “LDO output capacitor.” Per the netlist, C4 is on the **+5 V input rail**, not the LDO output. This is a documentation correction, not a design change.
 
-### AUD-01 — Urutan Pin J2 Terbalik
+### AUD-01 — J2 Pin Order Reversed
 
-**Bukti:**
+**Evidence:**
 
-- Netlist aktual:
+- Actual netlist:
   - Pin 1 = `VBUS`
   - Pin 2 = `/ENABLE_LDO`
   - Pin 3 = `GND`
@@ -741,243 +741,243 @@ Bagian ini menggabungkan errata dari technical report dengan hasil audit ulang t
   - Pin 9 = `MOSI`
   - Pin 10 = `SCK`
   - Pin 11 = `NSS`
-- README lama menulis urutan sebaliknya: `NSS → 5V`.
+- Legacy README listed the reverse order: `NSS → 5V`.
 
-**Dampak:**
+**Impact:**
 
-- Jika host disambungkan mengikuti urutan lama, 5 V dapat masuk ke pin SPI/NSS dan GND dapat tertukar.
-- Risiko kerusakan SX1262 dan host MCU.
+- If a host is wired according to the legacy order, 5 V may be applied to SPI/NSS pins and GND may be swapped.
+- Risk of damage to the SX1262 and host MCU.
 
-**Mitigasi:**
+**Mitigation:**
 
-- Gunakan tabel pinout aktual di README ini.
-- Verifikasi koneksi dengan multimeter sebelum memberi daya.
-- Perbaiki silkscreen/label kabel pada batch berikutnya.
+- Use the actual pinout table in this README.
+- Verify wiring with a multimeter before applying power.
+- Correct the silkscreen or cable labels in the next build.
 
-### AUD-02 — Dimensi Board
+### AUD-02 — Board Dimensions
 
-**Bukti:**
+**Evidence:**
 
-- `Edge.Cuts` rect: (65,3175; 50,5725) ke (130,7175; 76,0225).
-- Dimensi: 65,4 × 25,45 mm.
-- Dokumen lama: 70 × 20 mm.
+- `Edge.Cuts` rect: (65.3175, 50.5725) to (130.7175, 76.0225).
+- Dimensions: 65.4 × 25.45 mm.
+- Legacy document: 70 × 20 mm.
 
-**Dampak:**
+**Impact:**
 
-- Enclosure, mounting hole, dan clearance mekanikal bisa salah.
-- Referensi untuk Gen 2 bisa keliru.
+- Enclosure, mounting holes, and mechanical clearance may be incorrect.
+- Gen 2 mechanical references may be misleading.
 
-**Mitigasi:**
+**Mitigation:**
 
-- Gunakan 65,4 × 25,45 mm.
-- Ukur ulang dengan caliper setelah board diterima.
-- Perbarui dokumen mekanikal.
+- Use 65.4 × 25.45 mm.
+- Re-measure with calipers after receiving the board.
+- Update the mechanical documentation.
 
 ### AUD-03 — Measured vs Calculated Impedance
 
-**Bukti:**
+**Evidence:**
 
-- Title block PCB mencatat: “measured ~30–40 Ohm vs 50 Ohm target”.
-- Technical report menghitung Z₀ ≈ 76,45 Ω dari geometri trace dan stack-up.
+- PCB title block note: “measured ~30–40 Ohm vs 50 Ohm target.”
+- Technical report calculation: Z₀ ≈ 76.45 Ω from trace geometry and stack-up.
 
-**Dampak:**
+**Impact:**
 
-- Tidak ada angka impedansi aktual yang dapat dipercaya sepenuhnya.
-- Perbedaan bisa disebabkan oleh metode pengukuran, stack-up aktual, lebar trace, atau kesalahan interpretasi.
+- No fully trusted value for actual impedance.
+- The difference may be due to measurement method, actual stack-up, trace width, or interpretation error.
 
-**Mitigasi:**
+**Mitigation:**
 
-- Lakukan pengukuran VNA/TDR pada trace RF.
-- Catat S11, VSWR, dan Z₀ pada 920–923 MHz.
-- Simpan data pengukuran di repositori.
-- Gunakan hasil pengukuran untuk memutuskan apakah Gen 1 layak untuk test tertentu.
+- Perform VNA/TDR measurements on the RF trace.
+- Record S11, VSWR, and Z₀ at 920–923 MHz.
+- Store measurement data in the repository.
+- Use the measured result to decide whether Gen 1 is suitable for a given test.
 
-### AUD-04 — BOM Belum Siap Assembly
+### AUD-04 — BOM Not Assembly-Ready
 
-**Bukti:**
+**Evidence:**
 
-- Semua kolom `LCSC Part #` pada `bom.csv` kosong.
-- Beberapa footprint hanya berupa nama package (1206, 0805, 0603) tanpa part number spesifik.
+- All `LCSC Part #` fields in `bom.csv` are empty.
+- Some footprints are generic package names (1206, 0805, 0603) without a specific part number.
 
-**Dampak:**
+**Impact:**
 
-- JLCPCB/assembly house tidak dapat memesan komponen secara otomatis.
-- Risiko komponen salah atau tidak tersedia.
+- JLCPCB/assembly house cannot order components automatically.
+- Risk of incorrect or unavailable parts.
 
-**Mitigasi:**
+**Mitigation:**
 
-- Petakan setiap designator ke LCSC part number.
-- Verifikasi nilai, toleransi, tegangan, dan ukuran.
-- Simpan BOM final terpisah dari BOM draft.
+- Map every designator to an LCSC part number.
+- Verify value, tolerance, voltage rating, and size.
+- Keep the final BOM separate from the draft BOM.
 
-### AUD-05 — J2 Pin 1 adalah VBUS Mentah
+### AUD-05 — J2 Pin 1 Is Raw VBUS
 
-**Bukti:**
+**Evidence:**
 
 - Netlist: J2 pin 1 = `VBUS`.
-- D2 berada di antara FB1 dan rail `+5V`, bukan di antara J2 dan VBUS.
-- D2 mencegah `+5V` → VBUS, tetapi tidak mencegah VBUS → USB host.
+- D2 is between FB1 and the `+5V` rail, not between J2 and VBUS.
+- D2 blocks `+5V` → VBUS, but does not block VBUS → USB host.
 
-**Dampak:**
+**Impact:**
 
-- Jika sumber 5 V eksternal dihubungkan ke J2 pin 1 saat USB-C tersambung, terjadi backfeed ke host USB.
-- Jika USB-C tidak tersambung, J2 pin 1 dapat menjadi input daya, tetapi tetap melewati D2 untuk mencapai rail +5 V.
+- If an external 5 V source is connected to J2 pin 1 while USB-C is connected, the host USB port may be backfed.
+- If USB-C is not connected, J2 pin 1 can be used as a 5 V input, but it still passes through D2 to reach the +5 V rail.
 
-**Mitigasi:**
+**Mitigation:**
 
-- Jangan hubungkan USB-C dan 5 V eksternal di J2 secara bersamaan.
-- Beri label “VBUS / 5 V” pada kabel.
-- Untuk Gen 2, pertimbangkan ideal-diode/ORing yang benar.
+- Do not connect USB-C and an external 5 V supply to J2 simultaneously.
+- Label the cable “VBUS / 5 V.”
+- For Gen 2, consider a proper ideal-diode/ORing solution.
 
-### AUD-06 — DIO3 Tidak Terhubung / Tanpa TCXO
+### AUD-06 — DIO3 Unconnected / No TCXO
 
-**Bukti:**
+**Evidence:**
 
 - U3 pin 6 (`DIO3`) = `unconnected-(U3-DIO3-Pad6)`.
-- Clock memakai crystal 32 MHz Y1.
+- The clock uses a 32 MHz crystal, Y1.
 
-**Dampak:**
+**Impact:**
 
-- Jika firmware dikonfigurasi untuk TCXO melalui DIO3, radio tidak akan mendapat clock yang benar.
-- Stabilitas frekuensi bergantung pada crystal dan kalibrasi internal.
+- If firmware configures a TCXO via DIO3, the radio will not receive the expected clock.
+- Frequency stability depends on the crystal and internal calibration.
 
-**Mitigasi:**
+**Mitigation:**
 
-- Jangan aktifkan TCXO control di firmware.
-- Gunakan konfigurasi crystal 32 MHz.
-- Lakukan kalibrasi image dan frekuensi sesuai datasheet.
+- Do not enable TCXO control in firmware.
+- Use the 32 MHz crystal configuration.
+- Perform image and frequency calibration per the datasheet.
 
-### AUD-07 — FL1 di Batas Atas Passband
+### AUD-07 — FL1 at the Upper Passband Edge
 
-**Bukti:**
+**Evidence:**
 
 - FL1 passband: 862–928 MHz.
-- Band legal: 920–923 MHz.
-- Harmonisa kedua/ketiga berada dalam band stop yang dispesifikasikan.
+- Legal band: 920–923 MHz.
+- Second/third harmonics fall within the specified stopbands.
 
-**Dampak:**
+**Impact:**
 
-- Secara teori masih masuk, tetapi margin passband di atas 923 MHz tipis.
-- Perubahan komponen atau toleransi dapat mempengaruhi matching.
+- Theoretically acceptable, but passband margin above 923 MHz is limited.
+- Component tolerance or matching changes may affect performance.
 
-**Mitigasi:**
+**Mitigation:**
 
-- Ukur S11/S21 FL1 pada 920, 922, dan 923 MHz.
-- Verifikasi harmonisa pada daya TX yang akan dipakai.
-- Jika margin kurang, pertimbangkan filter tambahan atau komponen alternatif di Gen 2.
+- Measure FL1 S11/S21 at 920, 922, and 923 MHz.
+- Verify harmonics at the intended TX power.
+- If margin is insufficient, consider an additional filter or an alternative component in Gen 2.
 
 ---
 
-## Bring-up dan Penggunaan
+## Bring-up and Operation
 
-### Peringatan Keselamatan
+### Safety Warnings
 
-- Gunakan sumber daya dengan **current limit** saat pertama kali menyalakan board.
-- Jangan menyambungkan antena dummy/antenna tanpa attenuator saat menguji daya tinggi di lab.
-- Jangan menghubungkan USB-C dan sumber 5 V eksternal di J2 secara bersamaan.
-- Pastikan C4 sudah terpasang dengan polaritas benar.
-- Gunakan gelang ESD saat menangani board.
+- Use a current-limited power supply for initial power-up.
+- Do not connect an antenna or dummy load without an attenuator when testing high power in the lab.
+- Do not connect USB-C and an external 5 V supply to J2 simultaneously.
+- Verify C4 polarity before applying power.
+- Use an ESD wrist strap when handling the board.
 
-### Checklist Bring-up
+### Bring-up Checklist
 
 1. **Visual inspection**
-   - Periksa solder bridge, terutama pada U3 QFN dan U2 SC-70.
-   - Periksa orientasi C4, D1, D2, FL1, dan U3 pin 1.
-   - Periksa apakah J2 pin 1 benar-benar terhubung ke VBUS.
+   - Check for solder bridges, especially on U3 QFN and U2 SC-70.
+   - Verify orientation of C4, D1, D2, FL1, and U3 pin 1.
+   - Verify that J2 pin 1 is connected to VBUS.
 
 2. **Continuity test**
-   - `VBUS` ke J1 VBUS dan J2 pin 1.
-   - `GND` ke J1 GND, J2 pin 3, TP1/2/4/6, dan shield SMA.
-   - `+5V` ke TP5 dan U1 pin 1.
-   - `+3.3V` ke TP3 dan U1 pin 5.
-   - `+3.3VA` ke U3 pin 1/10/11 dan U2 pin 6.
-   - Tidak ada short antara `+5V`, `+3.3V`, `+3.3VA`, dan `GND`.
+   - `VBUS` to J1 VBUS and J2 pin 1.
+   - `GND` to J1 GND, J2 pin 3, TP1/2/4/6, and SMA shield.
+   - `+5V` to TP5 and U1 pin 1.
+   - `+3.3V` to TP3 and U1 pin 5.
+   - `+3.3VA` to U3 pins 1/10/11 and U2 pin 6.
+   - No short between `+5V`, `+3.3V`, `+3.3VA`, and `GND`.
 
-3. **Power-up tanpa beban RF**
-   - Beri 5 V dengan limit arus rendah (misalnya 100 mA).
-   - Ukur TP5 ≈ 5 V (dikurangi drop D2).
-   - Tarik `ENABLE_LDO` HIGH; ukur TP3 ≈ 3,3 V.
-   - Ukur `+3.3VA` di J2 pin 4.
-   - Periksa arus diam; jika terlalu tinggi, matikan segera.
+3. **Power-up without RF load**
+   - Apply 5 V with a low current limit (e.g., 100 mA).
+   - Measure TP5 ≈ 5 V (minus the D2 drop).
+   - Drive `ENABLE_LDO` HIGH; measure TP3 ≈ 3.3 V.
+   - Measure `+3.3VA` at J2 pin 4.
+   - Check quiescent current; power down immediately if it is excessive.
 
-4. **Clock dan SPI**
-   - Periksa crystal 32 MHz dengan oscilloscope/probe.
-   - Reset SX1262, tunggu `BUSY` LOW.
-   - Baca register/versi chip melalui SPI.
-   - Pastikan SPI mode dan clock sesuai datasheet.
+4. **Clock and SPI**
+   - Verify the 32 MHz crystal with an oscilloscope/probe.
+   - Reset the SX1262 and wait for `BUSY` LOW.
+   - Read the chip register/version over SPI.
+   - Verify SPI mode and clock against the datasheet.
 
 5. **RF TX**
-   - Konfigurasi DIO2 sebagai RF switch.
-   - Gunakan 50 Ω load/attenuator.
-   - Mulai dari daya rendah; ukur frekuensi, output power, dan harmonisa.
-   - Naikkan daya secara bertahap sambil memantau arus dan suhu.
+   - Configure DIO2 as the RF switch control.
+   - Use a 50 Ω load/attenuator.
+   - Start at low power; measure frequency, output power, and harmonics.
+   - Increase power gradually while monitoring current and temperature.
 
 6. **RF RX**
-   - Hubungkan signal generator melalui attenuator.
-   - Ukur RSSI/PER pada level sinyal yang diketahui.
-   - Bandingkan dengan perhitungan sensitivity.
+   - Connect a signal generator through an attenuator.
+   - Measure RSSI/PER at known signal levels.
+   - Compare against the calculated sensitivity.
 
 7. **Antenna test**
-   - Lakukan hanya setelah pengujian conducted selesai.
-   - Gunakan antena 920–923 MHz dengan VSWR yang baik.
-   - Patuhi duty cycle dan batas EIRP.
+   - Perform only after conducted testing is complete.
+   - Use a 920–923 MHz antenna with good VSWR.
+   - Comply with duty-cycle and EIRP limits.
 
-### Tabel Verifikasi Cepat
+### Quick Verification Table
 
-| Titik | Nilai yang diharapkan | Catatan |
+| Point | Expected value | Notes |
 | :--- | :--- | :--- |
-| TP5 | ≈ 5 V | Setelah FB1 dan D2; drop Schottky normal |
-| TP3 | ≈ 3,3 V | Hanya jika `ENABLE_LDO` HIGH |
-| J2 pin 4 | ≈ 3,3 V | Rail +3,3VA |
-| U3 pin 7 (`VREG`) | Sesuai DC-DC internal | Ukur dengan scope, hati-hati |
-| U3 pin 24 (`VR_PA`) | Bias PA | Jangan short ke GND |
-| U2 pin 4 | 0 V atau 3,3 V | Mengikuti DIO2 |
-| J3 center | Terhubung ke C8/U2 pin 5 | Tanpa DC ke ground |
+| TP5 | ≈ 5 V | After FB1 and D2; Schottky drop is normal |
+| TP3 | ≈ 3.3 V | Only when `ENABLE_LDO` is HIGH |
+| J2 pin 4 | ≈ 3.3 V | +3.3VA rail |
+| U3 pin 7 (`VREG`) | Per internal DC-DC | Measure with a scope; use care |
+| U3 pin 24 (`VR_PA`) | PA bias | Do not short to GND |
+| U2 pin 4 | 0 V or 3.3 V | Follows DIO2 |
+| J3 center | Connected to C8/U2 pin 5 | No DC path to ground |
 
 ---
 
-## Integrasi Firmware
+## Firmware Integration
 
-Gen 1 tidak memiliki MCU onboard. Host harus menyediakan SPI, GPIO reset, GPIO busy, DIO1, dan kontrol enable LDO.
+Gen 1 has no onboard MCU. The host must provide SPI, reset, busy, DIO1, and LDO enable control.
 
-### Urutan Inisialisasi yang Disarankan
+### Recommended Initialization Sequence
 
 ```text
 1. Set ENABLE_LDO = HIGH.
-2. Tunggu rail +3.3V dan +3.3VA stabil.
+2. Wait for +3.3V and +3.3VA to stabilize.
 3. Reset SX1262:
-   - NRESET = LOW selama minimal 100 us.
+   - NRESET = LOW for at least 100 µs.
    - NRESET = HIGH.
-   - Tunggu BUSY = LOW.
-4. Konfigurasi DIO2 sebagai RF switch control.
-5. Pilih mode regulator DC-DC.
-6. Kalibrasi image untuk band 920–923 MHz.
-7. Konfigurasi PA untuk SX1262.
-8. Set frekuensi 920–923 MHz.
-9. Set parameter LoRa (SF, BW, CR, preamble, sync word).
-10. Konfigurasi DIO1 IRQ.
-11. Masuk ke mode TX atau RX.
+   - Wait for BUSY = LOW.
+4. Configure DIO2 as RF switch control.
+5. Select DC-DC regulator mode.
+6. Calibrate the image for the 920–923 MHz band.
+7. Configure the PA for SX1262.
+8. Set the RF frequency to 920–923 MHz.
+9. Configure LoRa parameters (SF, BW, CR, preamble, sync word).
+10. Configure DIO1 IRQ.
+11. Enter TX or RX mode.
 ```
 
-### Konfigurasi Penting
+### Key Configuration
 
-| Item | Nilai / Catatan |
+| Item | Value / note |
 | :--- | :--- |
-| **DIO2 sebagai RF switch** | Aktifkan; DIO2 HIGH = TX, LOW = RX |
-| **DIO3 / TCXO** | Jangan aktifkan; DIO3 tidak terhubung |
-| **Regulator** | DC-DC internal, dengan L1 15 µH dan C6 470 nF |
-| **Frekuensi** | 920–923 MHz; mulai dari 923 MHz untuk pengujian |
-| **PA** | SX1262 high-power PA; mulai dari daya rendah |
-| **SPI** | NSS active low; SCK maksimum 16 MHz; periksa BUSY |
-| **Logic level** | 3,3 V; jangan beri 5 V ke pin SPI |
-| **NSS** | Pull-up 10 kΩ ke +3,3VA; aman saat host boot |
-| **Reset** | Aktif LOW; pastikan tidak floating |
-| **DIO1** | Konfigurasi sebagai IRQ (TxDone/RxDone/Timeout) |
+| **DIO2 as RF switch** | Enable; DIO2 HIGH = TX, LOW = RX |
+| **DIO3 / TCXO** | Do not enable; DIO3 is unconnected |
+| **Regulator** | Internal DC-DC, with L1 15 µH and C6 470 nF |
+| **Frequency** | 920–923 MHz; start at 923 MHz for testing |
+| **PA** | SX1262 high-power PA; start at low power |
+| **SPI** | NSS active low; SCK maximum 16 MHz; check BUSY |
+| **Logic level** | 3.3 V; do not apply 5 V to SPI pins |
+| **NSS** | 10 kΩ pull-up to +3.3VA; safe during host boot |
+| **Reset** | Active LOW; do not leave floating |
+| **DIO1** | Configure as IRQ (TxDone/RxDone/Timeout) |
 
-### Contoh Pseudocode
+### Pseudocode
 
 ```c
-/* Pseudocode; nama API bergantung pada driver SX126x yang dipakai. */
+/* Pseudocode; API names depend on the SX126x driver in use. */
 
 enable_ldo(true);
 delay_ms(10);
@@ -1002,92 +1002,92 @@ sx126x_set_dio_irq_params(/* TxDone | RxDone | Timeout */);
 sx126x_set_tx_params(/* power, ramp time */);
 ```
 
-> Selalu mengacu pada datasheet SX1261/2 dan driver yang digunakan. Nama fungsi di atas hanya ilustrasi urutan, bukan API final.
+> Always refer to the SX1261/2 datasheet and the selected driver. The function names above are illustrative, not a final API.
 
 ---
 
-## Rencana Pengujian
+## Test Plan
 
-| No | Pengujian | Metode | Kriteria / Target | Status |
+| No. | Test | Method | Criteria / target | Status |
 | :---: | :--- | :--- | :--- | :--- |
-| 1 | Visual & polarity | Mikroskop / visual | Tidak ada solder bridge; C4 benar | Wajib |
-| 2 | Short test | Multimeter | Tidak ada short antar-rail | Wajib |
-| 3 | Rail +5 V | DMM | ≈ 5 V setelah D2 | Wajib |
-| 4 | Rail +3,3 V | DMM | 3,3 V ± 3% | Wajib |
-| 5 | Rail +3,3VA | DMM/scope | 3,3 V, noise rendah | Wajib |
-| 6 | EN LDO | DMM | LDO mati saat EN LOW, hidup saat HIGH | Wajib |
-| 7 | Crystal | Scope/counter | 32 MHz ± toleransi | Wajib |
-| 8 | SPI | Logic analyzer | Komunikasi stabil, BUSY benar | Wajib |
-| 9 | TX frequency | Spectrum analyzer | 920–923 MHz | Wajib |
-| 10 | TX power | Power meter | Sesuai setting, tidak melebihi batas | Wajib |
-| 11 | Harmonisa | Spectrum analyzer | Sesuai batas regulasi | Wajib |
-| 12 | S11/VSWR | VNA | Target < 2:1; Gen 1 kemungkinan gagal | Penting |
-| 13 | RX sensitivity | Signal generator + BER/PER | Mendekati −148 dBm + loss front-end | Penting |
-| 14 | Range test | RSSI/PER | Jarak pendek, line-of-sight | Laboratorium |
-| 15 | Thermal | Thermal camera/thermocouple | Tidak ada hotspot berlebih | Penting |
-| 16 | Current consumption | DMM/scope | RX/TX sesuai datasheet | Penting |
+| 1 | Visual and polarity | Microscope / visual | No solder bridges; C4 correct | Required |
+| 2 | Short test | Multimeter | No short between rails | Required |
+| 3 | +5 V rail | DMM | ≈ 5 V after D2 | Required |
+| 4 | +3.3 V rail | DMM | 3.3 V ± 3% | Required |
+| 5 | +3.3VA rail | DMM/scope | 3.3 V, low noise | Required |
+| 6 | LDO enable | DMM | LDO off when EN LOW, on when HIGH | Required |
+| 7 | Crystal | Scope/counter | 32 MHz within tolerance | Required |
+| 8 | SPI | Logic analyzer | Stable communication, correct BUSY | Required |
+| 9 | TX frequency | Spectrum analyzer | 920–923 MHz | Required |
+| 10 | TX power | Power meter | Per setting, within limits | Required |
+| 11 | Harmonics | Spectrum analyzer | Per regulatory limits | Required |
+| 12 | S11/VSWR | VNA | Target < 2:1; Gen 1 likely fails | Important |
+| 13 | RX sensitivity | Signal generator + BER/PER | Close to −148 dBm plus front-end loss | Important |
+| 14 | Range test | RSSI/PER | Short-range, line-of-sight | Laboratory |
+| 15 | Thermal | Thermal camera/thermocouple | No excessive hotspots | Important |
+| 16 | Current consumption | DMM/scope | RX/TX per datasheet | Important |
 
-**Estimasi link budget (typical, belum diukur):**
+**Estimated link budget (typical, not measured):**
 
-| Arah | Blok | Loss/Gain | Hasil |
+| Direction | Block | Loss/Gain | Result |
 | :--- | :--- | :---: | :---: |
-| TX | SX1262 PA | +22,0 dBm | +22,0 dBm |
-| TX | FL1 insertion loss | −1,1 dB | +20,9 dBm |
-| TX | PE4259 insertion loss | −0,35 dB | +20,55 dBm |
-| TX | C8 47 pF | ≈ −0,01 dB | +20,54 dBm |
-| TX | Antenna gain (contoh 2 dBi) | +2,0 dBi | **≈ +22,54 dBm EIRP** |
-| RX | Antenna + C8 + PE4259 + FL1 | ≈ −1,86 dB | — |
-| RX | Sensitivity chip | −148 dBm | **≈ −146,1 dBm** |
+| TX | SX1262 PA | +22.0 dBm | +22.0 dBm |
+| TX | FL1 insertion loss | −1.1 dB | +20.9 dBm |
+| TX | PE4259 insertion loss | −0.35 dB | +20.55 dBm |
+| TX | C8 47 pF | ≈ −0.01 dB | +20.54 dBm |
+| TX | Antenna gain (2 dBi example) | +2.0 dBi | **≈ +22.54 dBm EIRP** |
+| RX | Antenna + C8 + PE4259 + FL1 | ≈ −1.86 dB | — |
+| RX | Chip sensitivity | −148 dBm | **≈ −146.1 dBm** |
 
-Angka di atas hanya estimasi berdasarkan datasheet. Mismatch impedansi, toleransi komponen, dan layout aktual dapat menurunkan performa.
+The figures above are estimates based on datasheets. Impedance mismatch, component tolerance, and actual layout can degrade performance.
 
 ---
 
-## Keterbatasan dan Roadmap
+## Limitations and Roadmap
 
-### Keterbatasan Gen 1
+### Gen 1 Limitations
 
-- **Impedansi RF tidak 50 Ω** pada trace CPWG 0,32 mm.
-- **Stack-up 2-layer 1,6 mm** tidak memungkinkan 50 Ω dengan trace sempit.
-- **C4 polarity** pada footprint asli terbalik.
-- **Tanpa TCXO**; DIO3 tidak terhubung.
-- **Tanpa MCU onboard**; host harus menyediakan SPI dan kontrol.
-- **Tanpa RF shield**; rentan terhadap interferensi eksternal.
-- **Antena tidak onboard**; antena 920–923 MHz harus disambungkan ke SMA J3.
-- **USB-C hanya untuk daya**; D+/D− dan SBU tidak terhubung.
-- **J2 pin 1 = VBUS mentah**; risiko backfeed USB.
-- **Tidak ada fuse/resettable polyfuse** pada jalur 5 V; gunakan sumber dengan current limit.
-- **BOM belum memiliki LCSC part number**.
-- **Belum ada data pengukuran VNA/daya yang tersimpan**.
-- **Belum tersertifikasi** untuk penggunaan komersial.
+- **RF impedance is not 50 Ω** on the 0.32 mm CPWG trace.
+- **2-layer 1.6 mm stack-up** cannot achieve 50 Ω with narrow traces.
+- **C4 polarity** is reversed in the original footprint.
+- **No TCXO**; DIO3 is unconnected.
+- **No onboard MCU**; the host must provide SPI and control.
+- **No RF shield**; susceptible to external interference.
+- **No onboard antenna**; a 920–923 MHz antenna must be connected to SMA J3.
+- **USB-C is power-only**; D+/D− and SBU are not connected.
+- **J2 pin 1 is raw VBUS**; USB backfeed risk.
+- **No fuse/resettable polyfuse** on the 5 V path; use a current-limited supply.
+- **BOM has no LCSC part numbers**.
+- **No stored VNA/power measurement data**.
+- **Not certified** for commercial use.
 
-### Roadmap Gen 2
+### Gen 2 Roadmap
 
-| Area | Perbaikan |
+| Area | Improvement |
 | :--- | :--- |
-| **Stack-up** | 4-layer, internal ground plane, prepreg ≈ 0,20 mm |
-| **Impedansi** | CPWG 50 Ω dengan W ≈ 0,34 mm |
-| **Footprint** | Perbaiki polaritas C4 dan tambah DRC |
-| **Clock** | Pertimbangkan TCXO jika dibutuhkan |
-| **RF** | Shield, filter tambahan, dan margin passband |
-| **Daya** | Ideal diode/ORing untuk input ganda |
-| **Manufaktur** | BOM dengan LCSC part number dan test fixture |
-| **Dokumentasi** | Simpan data VNA, power, dan sensitivity |
+| **Stack-up** | 4-layer, internal ground plane, ≈ 0.20 mm prepreg |
+| **Impedance** | 50 Ω CPWG at ≈ 0.34 mm width |
+| **Footprint** | Correct C4 polarity and add DRC |
+| **Clock** | Consider TCXO if required |
+| **RF** | Shield, additional filtering, and passband margin |
+| **Power** | Ideal diode/ORing for dual input |
+| **Manufacturing** | BOM with LCSC part numbers and test fixture |
+| **Documentation** | Store VNA, power, and sensitivity data |
 
 ---
 
-## Struktur Repositori
+## Repository Structure
 
 ```text
 LoRa_Project/
-├── README.md                         # Dokumentasi lengkap ini
-├── DATASHEETS/                       # Datasheet komponen
+├── README.md                         # This complete documentation
+├── DATASHEETS/                       # Component datasheets
 │   ├── SX1261.PDF
 │   ├── Semtech SX1262 Application.pdf
 │   ├── Johanson_0900FM15K0039001E.pdf
 │   ├── PE4259_Peregrine_Semiconductor.pdf
 │   └── tps7a20.pdf
-├── DOCUMENTATION/                    # Render 3D, layer, dan screenshot impedansi
+├── DOCUMENTATION/                    # 3D renders, layers, and impedance screenshots
 │   ├── ACTUAL_IMPEDANCE.png
 │   ├── BOTTOM_VIEW.png
 │   ├── FIRST_LAYER.png
@@ -1096,17 +1096,17 @@ LoRa_Project/
 │   ├── TARGET_IMPEDANCE.png
 │   ├── TOP_VIEW.png
 │   └── WHOLE_LAYOUT.png
-├── KICAD_ARCHIVES/                   # Proyek KiCad native
+├── KICAD_ARCHIVES/                   # Native KiCad project
 │   ├── LoRa_Communication_Module.kicad_pcb
 │   ├── LoRa_Communication_Module.kicad_pro
 │   └── LoRa_Communication_Module.kicad_sch
-├── PRODUCTION_FILES/                 # File fabrikasi dan assembly
+├── PRODUCTION_FILES/                 # Fabrication and assembly files
 │   ├── LoRa_Node_Project_-_GEN_1_1.zip
 │   ├── bom.csv
 │   ├── designators.csv
 │   ├── positions.csv
 │   └── netlist.ipc
-└── REPORTS/                          # Laporan teknis dan schematic export
+└── REPORTS/                          # Technical report and schematic exports
     ├── LoRa_Communication_Module.pdf
     ├── LoRa_Communication_Module.svg
     └── LoRa_Node_Gen1_Technical_Report.docx
@@ -1114,9 +1114,9 @@ LoRa_Project/
 
 ---
 
-## Referensi
+## References
 
-### Datasheet dan Application Note
+### Datasheets and Application Notes
 
 - Semtech, **SX1261/SX1262 Data Sheet**, Rev. 1.1, December 2017.
 - Semtech, **SX1262 Application Note**.
@@ -1124,35 +1124,35 @@ LoRa_Project/
 - Peregrine Semiconductor, **PE4259 — SPDT High Power UltraCMOS RF Switch, 10 MHz–3.0 GHz**.
 - Texas Instruments, **TPS7A20 — 300 mA Ultra-Low-Noise LDO**.
 
-### Regulasi dan Standar
+### Regulations and Standards
 
-- **Permenkominfo No. 2 Tahun 2023** tentang Penggunaan Spektrum Frekuensi Radio Berdasarkan Lisensi Kelas.
-- **Kepmenkominfo No. 260 Tahun 2024** tentang Standar Teknis Perangkat Jarak Dekat (SRD).
+- **Permenkominfo No. 2 of 2023** on the Use of Radio Frequency Spectrum under Class Licence.
+- **Kepmenkominfo No. 260 of 2024** on Technical Standards for Short-Range Devices (SRD).
 - **LoRaWAN Regional Parameters — AS923-2**.
 
-### Dokumen Proyek
+### Project Documents
 
-- [`REPORTS/LoRa_Node_Gen1_Technical_Report.docx`](REPORTS/LoRa_Node_Gen1_Technical_Report.docx) — laporan teknis lengkap.
+- [`REPORTS/LoRa_Node_Gen1_Technical_Report.docx`](REPORTS/LoRa_Node_Gen1_Technical_Report.docx) — full technical report.
 - [`REPORTS/LoRa_Communication_Module.pdf`](REPORTS/LoRa_Communication_Module.pdf) — schematic PDF.
 - [`REPORTS/LoRa_Communication_Module.svg`](REPORTS/LoRa_Communication_Module.svg) — schematic SVG.
 
 ---
 
-## Lisensi dan Kredit
+## License and Credits
 
-**Desain dan dokumentasi:** Maulana Farizki (`Kelepon_goreng`).
+**Design and documentation:** Maulana Farizki (`Kelepon_goreng`).
 
-Repositori ini tidak menyertakan file `LICENSE` eksplisit. Untuk penggunaan ulang, redistribusi, atau penggunaan komersial, hubungi pemilik proyek. Desain ini menyertakan karya pihak ketiga (footprint, logo, dan datasheet) yang tunduk pada lisensi masing-masing.
+This repository does not include an explicit `LICENSE` file. For reuse, redistribution, or commercial use, contact the project owner. The design includes third-party work (footprints, logos, and datasheets) that is subject to the respective licenses.
 
 ---
 
-## Glosarium
+## Glossary
 
-| Istilah | Arti |
+| Term | Meaning |
 | :--- | :--- |
-| **AS923-2** | Regional parameter LoRaWAN untuk band 920–923 MHz |
+| **AS923-2** | LoRaWAN regional parameter set for the 920–923 MHz band |
 | **CPWG** | Coplanar Waveguide with Ground |
-| **DC block** | Kapasitor seri yang memblokir DC tetapi meneruskan RF |
+| **DC block** | Series capacitor that blocks DC while passing RF |
 | **EIRP** | Effective Isotropic Radiated Power |
 | **IPD** | Integrated Passive Device |
 | **LDO** | Low-Dropout Regulator |
@@ -1164,13 +1164,14 @@ Repositori ini tidak menyertakan file `LICENSE` eksplisit. Untuk penggunaan ulan
 
 ---
 
-## Changelog Dokumentasi
+## Documentation Changelog
 
-| Tanggal | Versi | Perubahan |
+| Date | Version | Change |
 | :--- | :--- | :--- |
-| 2026-10-26 | Rev 1 | Desain hardware dan technical report |
-| 2026-12-08 | README v1.1 | Dokumentasi lengkap; rekonsiliasi pinout, dimensi, BOM, dan impedance audit |
+| 2026-10-26 | Rev 1 | Hardware design and technical report |
+| 2026-12-08 | README v1.1 | Complete documentation; pinout, dimensions, BOM, and impedance audit reconciliation |
+| 2026-12-08 | README v1.2 | Technical English rewrite for electronics engineering review |
 
 ---
 
-> **Disclaimer:** Gen 1 adalah prototipe laboratorium yang sudah discontinued. Informasi di README ini disusun dari file desain, netlist, BOM, datasheet, dan laporan teknis yang tersedia. Selalu verifikasi board fisik dengan pengukuran sebelum digunakan. Pengoperasian pemancar RF harus mematuhi regulasi spektrum Indonesia yang berlaku.
+> **Disclaimer:** Gen 1 is a discontinued laboratory prototype. The information in this README is compiled from the design files, netlist, BOM, datasheets, and available technical report. Always verify the physical board by measurement before use. RF transmitter operation must comply with the applicable Indonesian spectrum regulations.
